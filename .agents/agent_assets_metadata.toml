@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "kLqp3xJ0SmCD7kZvCX7hQ"
+uri = "file://artifacts/arc-tutorial/public/audio/bg_music.mp3"
+type = "audio"
+title = "background music"
