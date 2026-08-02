@@ -70,7 +70,7 @@ export default function BridgePage() {
   const [attestElapsed, setAttestElapsed] = useState(0);
   const [arcNoticeDismissed, setArcNoticeDismissed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem("arc-usdc-gas-notice-dismissed") === "1";
+      return localStorage.getItem("arc-usdc-two-rows-notice-dismissed") === "1";
     } catch {
       return false;
     }
@@ -246,7 +246,7 @@ export default function BridgePage() {
   function handleDismissArcNotice() {
     setArcNoticeDismissed(true);
     try {
-      localStorage.setItem("arc-usdc-gas-notice-dismissed", "1");
+      localStorage.setItem("arc-usdc-two-rows-notice-dismissed", "1");
     } catch {
       // localStorage unavailable — dismissal only lasts for this session
     }
@@ -630,28 +630,21 @@ export default function BridgePage() {
                 );
               })()}
 
-              {/* Old Arc Testnet network entry notice — users who added Arc Testnet
-                  before the nativeCurrency fix still have a config labelling the
-                  18-decimal gas token "USDC", so MetaMask shows a bogus scaled
-                  USDC gas balance. wallet_addEthereumChain can't update it. */}
+              {/* Arc Testnet USDC rows notice — the native gas balance and the
+                  ERC-20 token row added via wallet_watchAsset are the SAME funds
+                  viewed two ways (18-dec native vs 6-dec ERC-20). Users read the
+                  two agreeing "USDC" rows as a double balance, so explain it. */}
               {walletChainId === CHAINS.ARC_TESTNET.id && !arcNoticeDismissed && (
                 <div className="flex items-start justify-between gap-3 px-4 py-3 bg-sky-500/10 border border-sky-500/30 rounded-xl">
                   <div className="flex items-start gap-2">
                     <Info className="w-4 h-4 text-sky-400 mt-0.5 flex-shrink-0" />
                     <div className="text-sky-300 text-xs space-y-1">
-                      <p className="font-semibold">Seeing a strange USDC gas balance on Arc Testnet?</p>
+                      <p className="font-semibold">Seeing two USDC rows in your wallet on Arc Testnet?</p>
                       <p>
-                        If you added Arc Testnet before an update, your wallet may label the network's
-                        gas token as "USDC" and show a huge, incorrect balance. Your real USDC balance
-                        is the ERC-20 <span className="font-semibold">token row</span>, not the gas
-                        balance at the top.
-                      </p>
-                      <p>
-                        To fix the label: in MetaMask go to{" "}
-                        <span className="font-semibold">Settings → Networks</span>, remove{" "}
-                        <span className="font-semibold">Arc Testnet</span>, then use this bridge's{" "}
-                        <span className="font-semibold">Switch</span> button to re-add it with the
-                        corrected settings.
+                        That's expected — USDC is Arc's native gas token, so MetaMask shows it both as
+                        your <span className="font-semibold">gas balance</span> and as an{" "}
+                        <span className="font-semibold">ERC-20 token row</span>. They are the{" "}
+                        <span className="font-semibold">same funds</span>, not a double balance.
                       </p>
                     </div>
                   </div>

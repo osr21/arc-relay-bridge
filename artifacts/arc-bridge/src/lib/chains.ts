@@ -50,11 +50,14 @@ export const CHAINS: Record<string, ChainConfig> = {
     usdcAddress: "0x3600000000000000000000000000000000000000",
     tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
     messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
-    // Cosmetically labelled ETH: Arc's native gas token has 18 decimals, so
-    // labelling it "USDC" makes MetaMask show a 10^12-scaled bogus USDC balance
-    // and a duplicate USDC row. The real USDC balance comes from the ERC-20
-    // token added via wallet_watchAsset. See circlefin/arc-node PR #100.
-    nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
+    // USDC/USDC/18 is the accurate config (matches Circle docs, viem arcTestnet,
+    // chainid.network). MetaMask hard-requires decimals: 18, and Arc's native
+    // balance genuinely carries 18 decimals (floor(native/10^12) == ERC-20
+    // balanceOf), so MetaMask renders the true USDC amount. The symbol is NOT
+    // restricted to "ETH" — any 1-6 char string passes. Users may see two
+    // agreeing "USDC" rows (native + wallet_watchAsset ERC-20): same funds,
+    // two lenses. See circlefin/arc-node issue #95 discussion.
+    nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
     isArc: true,
     cctpVersion: 2,
     minFinalityThreshold: 2000,
