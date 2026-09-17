@@ -21,6 +21,8 @@ export type BridgeStep =
 export type ActiveStep = "approving" | "collecting" | "burning" | "attesting" | "minting";
 export const ARC_MINT_GAS_RESERVE = 20_000_000_000_000_000n;
 export const BASE_MINT_GAS_RESERVE = 100_000_000_000_000n;
+const APPROVE_GAS_LIMIT = 100_000n;
+const CCTP_WRITE_GAS_LIMIT = 600_000n;
 
 export function hasArcMintGasReserve(balance: bigint, reserve = ARC_MINT_GAS_RESERVE): boolean {
   return balance >= reserve;
@@ -234,6 +236,14 @@ export function friendlyError(err: unknown): string {
   // Gas estimation failure (Arc Testnet broken estimateGas)
   if (msg.includes("estimateGas") || msg.includes("missing revert data")) {
     return "Gas estimation failed — the transaction may be misconfigured or the RPC is unavailable. Try again.";
+  }
+
+  if (
+    msg.includes("-32080") ||
+    msg.includes("HTTP client error") ||
+    msg.includes("httpStatus\": 403")
+  ) {
+    return "Your wallet RPC rejected the request. No bridge burn was submitted. Try again; if it repeats, change the selected network RPC in your wallet.";
   }
 
   // Return the first line only (ethers wraps long messages with newlines)
@@ -743,16 +753,24 @@ async function burnWithManualFee(
   // and ethers.js uses the default estimation.
   const gasPrice = await getBumpedGasPrice(signer);
 
-  // Build base overrides: explicit gasLimit on chains where eth_estimateGas is unreliable
-  // (e.g. Arc Testnet), plus the bumped gas price on all chains. See arc-node#80.
-  const writeOverrides: Record<string, unknown> = {
-    ...(fromChain.gasLimitOverride && { gasLimit: fromChain.gasLimitOverride }),
+  // Always provide conservative gas limits for wallet writes. Some wallet RPCs
+  // reject eth_estimateGas with HTTP 403 even though the transaction is valid.
+  // Unused gas is not charged.
+  const commonWriteOverrides: Record<string, unknown> = {
     ...(gasPrice !== undefined    && { gasPrice }),
+  };
+  const approveOverrides = {
+    ...commonWriteOverrides,
+    gasLimit: APPROVE_GAS_LIMIT,
+  };
+  const burnOverrides = {
+    ...commonWriteOverrides,
+    gasLimit: fromChain.gasLimitOverride ?? CCTP_WRITE_GAS_LIMIT,
   };
 
   const allowance: bigint = await usdc.allowance(signerAddress, fromChain.tokenMessenger);
   if (allowance < grossAmountInUnits) {
-    const approveTx = await usdc.approve(fromChain.tokenMessenger, grossAmountInUnits, writeOverrides);
+    const approveTx = await usdc.approve(fromChain.tokenMessenger, grossAmountInUnits, approveOverrides);
     onStatusChange({
       step: "approving",
       message: "Approval submitted, waiting for confirmation...",
@@ -838,7 +856,7 @@ async function burnWithManualFee(
         ethers.ZeroHash,     // destinationCaller = 0 (anyone)
         0n,                  // maxFee = 0
         finalityThreshold,
-        writeOverrides
+        burnOverrides
       );
 
   onStatusChange({
@@ -1093,8 +1111,9 @@ export async function executeBridge(
 
     // Arc Testnet as destination requires a bumped gas price — eth_gasPrice on Arc
     // can be stale or elevated, causing "underpriced" failures without the 30% bump.
-    const mintOverrides: Record<string, bigint> = {};
-    if (toChain.gasLimitOverride) mintOverrides.gasLimit = toChain.gasLimitOverride;
+    const mintOverrides: Record<string, bigint> = {
+      gasLimit: toChain.gasLimitOverride ?? CCTP_WRITE_GAS_LIMIT,
+    };
     if (toChain.isArc) {
       const bumpedGasPrice = await getBumpedGasPrice(destSigner);
       if (bumpedGasPrice !== undefined) mintOverrides.gasPrice = bumpedGasPrice;
@@ -1217,8 +1236,9 @@ export async function resumeBridge(
 
   // Arc Testnet as destination requires a bumped gas price — eth_gasPrice on Arc
   // can be stale or elevated, causing "underpriced" failures without the 30% bump.
-  const mintOverrides: Record<string, bigint> = {};
-  if (toChain.gasLimitOverride) mintOverrides.gasLimit = toChain.gasLimitOverride;
+  const mintOverrides: Record<string, bigint> = {
+    gasLimit: toChain.gasLimitOverride ?? CCTP_WRITE_GAS_LIMIT,
+  };
   if (toChain.isArc) {
     const bumpedGasPrice = await getBumpedGasPrice(destSigner);
     if (bumpedGasPrice !== undefined) mintOverrides.gasPrice = bumpedGasPrice;
