@@ -1039,10 +1039,29 @@ export default function BridgePage() {
                     </button>
                   )}
 
-                  {(bridgeStatus.step === "done" || bridgeStatus.step === "error") && (
+                  {bridgeStatus.step === "error" && bridgeStatus.burnTxHash && !bridgeStatus.mintTxHash && (
+                    <button
+                      onClick={() => {
+                        const saved = loadSession();
+                        if (saved) void handleResume(saved);
+                      }}
+                      className="w-full py-2.5 text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 hover:border-amber-400/60 rounded-xl transition-all"
+                    >
+                      Resume submitted transfer
+                    </button>
+                  )}
+
+                  {bridgeStatus.step === "done" && (
                     <button onClick={handleReset}
                       className="w-full py-2 text-xs font-semibold text-slate-400 hover:text-white border border-slate-700 hover:border-slate-500 rounded-xl transition-all">
                       Start new transfer
+                    </button>
+                  )}
+
+                  {bridgeStatus.step === "error" && !bridgeStatus.burnTxHash && (
+                    <button onClick={handleReset}
+                      className="w-full py-2 text-xs font-semibold text-slate-400 hover:text-white border border-slate-700 hover:border-slate-500 rounded-xl transition-all">
+                      Try again
                     </button>
                   )}
                 </div>

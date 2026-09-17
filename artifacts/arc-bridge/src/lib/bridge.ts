@@ -243,7 +243,7 @@ export function friendlyError(err: unknown): string {
     msg.includes("HTTP client error") ||
     msg.includes("httpStatus\": 403")
   ) {
-    return "Your wallet RPC rejected the request. No bridge burn was submitted. Try again; if it repeats, change the selected network RPC in your wallet.";
+    return "Your wallet RPC stopped responding. If a transaction hash is shown below, it may already be submitted; resume that transfer instead of starting another one.";
   }
 
   // Return the first line only (ethers wraps long messages with newlines)
@@ -308,8 +308,12 @@ async function waitWithRetry(
     return (
       msg.includes("network") ||
       msg.includes("could not detect") ||
+      msg.includes("could not coalesce") ||
       msg.includes("connection") ||
-      msg.includes("timeout")
+      msg.includes("timeout") ||
+      msg.includes("-32080") ||
+      msg.includes("http client error") ||
+      msg.includes("httpstatus\": 403")
     );
   };
 

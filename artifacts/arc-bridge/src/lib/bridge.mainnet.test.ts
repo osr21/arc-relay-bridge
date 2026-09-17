@@ -6,6 +6,7 @@ import {
   ARC_MINT_GAS_RESERVE,
   BASE_MINT_GAS_RESERVE,
   decodeCctpMessage,
+  friendlyError,
   hasArcMintGasReserve,
   hasBaseMintGasReserve,
   isMatchingAttestedMessage,
@@ -150,4 +151,12 @@ test("enforces the Arc destination gas reserve boundary", () => {
 test("enforces the Base destination gas reserve boundary", () => {
   assert.equal(hasBaseMintGasReserve(BASE_MINT_GAS_RESERVE - 1n), false);
   assert.equal(hasBaseMintGasReserve(BASE_MINT_GAS_RESERVE), true);
+});
+
+test("explains wallet RPC failures without claiming a submitted burn is absent", () => {
+  const message = friendlyError(new Error(
+    'could not coalesce error (error={ "code": -32080, "data": { "httpStatus": 403, "message": "RPC endpoint returned HTTP client error" } })',
+  ));
+  assert.match(message, /may already be submitted/);
+  assert.doesNotMatch(message, /No bridge burn was submitted/);
 });
