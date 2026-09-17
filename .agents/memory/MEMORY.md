@@ -11,3 +11,4 @@
 - [CCTP V2 message correlation](cctp-v2-message-correlation.md) — source and Iris messages differ in assigned fields; correlate immutables and replay by attested nonce.
 - [CCTP V2 burn simulation](cctp-v2-burn-simulation.md) — Arc mainnet can return empty success data; use raw eth_call rather than ABI-decoded staticCall.
 - [Wallet RPC post-broadcast errors](wallet-rpc-post-broadcast-errors.md) — a 403 after returning a tx hash may mean receipt polling failed; recover by hash and never invite a duplicate burn.
+- [Arc GitHub contributions](arc-github-contributions.md) — Arc Node requires an approved/assigned issue before any pull request.
