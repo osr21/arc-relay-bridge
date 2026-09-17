@@ -8,10 +8,9 @@ export const logger = pino({
     "req.headers.authorization",
     "req.headers.cookie",
     "res.headers['set-cookie']",
-    // Prevent accidental env-var logging from ever reaching the log stream
-    "DEPLOYER_PRIVATE_KEY",
+    // Prevent accidental env-var logging from ever reaching the log stream.
+    // Deployment keys are not present in the production API environment.
     "SESSION_SECRET",
-    "PIMLICO_API_KEY",
     "FEE_RECIPIENT",
   ],
   ...(isProduction

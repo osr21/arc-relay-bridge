@@ -45,8 +45,11 @@ documents optional server and contract-development variables. Store real values
 in Replit Secrets or an equivalent secret manager; never place them in source
 files, shell history, documentation, issue bodies, or screenshots.
 
-`DEPLOYER_PRIVATE_KEY` is never needed to run the standard bridge and must not
-be used without explicit authorization for a separately reviewed deployment.
+`DEPLOYER_PRIVATE_KEY` is deployment-script-only. The production API does not
+read private keys or sign transactions. It must not be provisioned to the API
+deployment. A future relayer, if approved, must use a separate narrowly funded
+`RELAYER_PRIVATE_KEY` with reviewed authorization, durable idempotency, and
+post-broadcast reconciliation; that variable is currently reserved and unused.
 
 ## Changing bridge behavior
 

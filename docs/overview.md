@@ -35,6 +35,11 @@ Relay, gasless transactions, refuel, and yield are not part of the live bridge.
 Their historical contracts and testnet experiments must not be interpreted as
 mainnet deployments.
 
+The production API exposes only health, mainnet chain metadata, network status,
+and Circle attestation polling. It does not import or run payout, bundler,
+paymaster, yield, oracle, indexer, or deployment routes, and it never reads a
+private key or signs a transaction.
+
 - Relay needs an authenticated payout design, reviewed deployment, durable
   idempotency, and funded operations.
 - Gasless mode needs confirmed Arc Mainnet bundler support, paymaster review,
