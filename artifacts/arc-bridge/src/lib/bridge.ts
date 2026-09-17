@@ -786,7 +786,11 @@ async function burnWithManualFee(
     try {
       const simProvider = new ethers.JsonRpcProvider(rpcUrl);
       const simContract  = new ethers.Contract(fromChain.tokenMessenger, messengerAbi, simProvider);
-      await simContract.depositForBurn.staticCall(...burnArgs, { from: signerAddress });
+      const simRequest = await simContract.depositForBurn.populateTransaction(...burnArgs);
+      // Use a raw eth_call rather than Contract.staticCall. Arc's live
+      // TokenMessenger succeeds with empty return data even though the published
+      // ABI declares a return value; decoding that empty value produces BAD_DATA.
+      await simProvider.call({ ...simRequest, from: signerAddress });
       // Simulation passed — break and proceed to fee transfer
       simCallException = null;
       simRpcFailed = false;

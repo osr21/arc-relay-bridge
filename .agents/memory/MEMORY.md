@@ -9,3 +9,4 @@
 - [drpc.org free tier limits for Arc indexer](drpc-arc-limits.md) — three hard limits that must all be respected simultaneously; ignoring any one silently breaks the indexer.
 - [Local EVM test timing](local-evm-test-timing.md) — synchronous mining can expose cached gas estimates; rejection assertions must distinguish broadcast from execution.
 - [CCTP V2 message correlation](cctp-v2-message-correlation.md) — source and Iris messages differ in assigned fields; correlate immutables and replay by attested nonce.
+- [CCTP V2 burn simulation](cctp-v2-burn-simulation.md) — Arc mainnet can return empty success data; use raw eth_call rather than ABI-decoded staticCall.
