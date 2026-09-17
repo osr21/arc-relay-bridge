@@ -1,6 +1,6 @@
 {
   "reportType": "read-only-mainnet-preflight",
-  "generatedAt": "2026-09-17T17:08:54.694Z",
+  "generatedAt": "2026-09-17T17:22:12.643Z",
   "deployer": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
   "pinned": {
     "cctpVersion": "V2",
@@ -26,14 +26,14 @@
   },
   "compilation": [
     {
-      "name": "compile GasRelayer",
+      "name": "compile GasRelayerV2",
       "status": "ok",
       "details": {
-        "source": "contracts/GasRelayer.sol",
+        "source": "contracts/GasRelayerV2.sol",
         "compiler": "solc 0.8.20",
         "optimizerRuns": 200,
         "evmVersion": "paris",
-        "bytecodeBytes": 4832
+        "bytecodeBytes": 6341
       }
     },
     {
@@ -56,17 +56,6 @@
         "optimizerRuns": 200,
         "evmVersion": "paris",
         "bytecodeBytes": 4999
-      }
-    },
-    {
-      "name": "compile YieldVault",
-      "status": "ok",
-      "details": {
-        "source": "contracts/YieldVault.sol",
-        "compiler": "solc 0.8.20",
-        "optimizerRuns": 200,
-        "evmVersion": "paris",
-        "bytecodeBytes": 5127
       }
     }
   ],
@@ -110,10 +99,10 @@
           "status": "ok",
           "details": {
             "deployer": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
-            "nativeBalanceWei": "5764232883917194890",
-            "nativeBalance": "5.76423288391719489",
-            "usdcBalanceRaw": "5764232",
-            "usdcBalance": "5.764232"
+            "nativeBalanceWei": "5557241544519145890",
+            "nativeBalance": "5.55724154451914589",
+            "usdcBalanceRaw": "5557241",
+            "usdcBalance": "5.557241"
           }
         },
         {
@@ -156,22 +145,22 @@
           "name": "gasPrice snapshot",
           "status": "ok",
           "details": {
-            "gasPriceWei": "20020700000",
-            "gasPriceGwei": "20.0207"
+            "gasPriceWei": "20000013225",
+            "gasPriceGwei": "20.000013225"
           }
         }
       ],
       "gasEstimates": [
         {
-          "contract": "GasRelayer",
+          "contract": "GasRelayerV2",
           "status": "ok",
-          "gasEstimate": "1038145",
+          "gasEstimate": "1332382",
           "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
           "executionOnly": true,
-          "gasPriceWei": "20020700000",
-          "gasPriceGwei": "20.0207",
-          "executionCostWei": "20784389601500000",
-          "executionCostNative": "0.0207843896015"
+          "gasPriceWei": "20000013225",
+          "gasPriceGwei": "20.000013225",
+          "executionCostWei": "26647657620751950",
+          "executionCostNative": "0.02664765762075195"
         },
         {
           "contract": "Paymaster",
@@ -179,10 +168,10 @@
           "gasEstimate": "1616601",
           "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
           "executionOnly": true,
-          "gasPriceWei": "20020700000",
-          "gasPriceGwei": "20.0207",
-          "executionCostWei": "32365483640700000",
-          "executionCostNative": "0.0323654836407"
+          "gasPriceWei": "20000013225",
+          "gasPriceGwei": "20.000013225",
+          "executionCostWei": "32332041379548225",
+          "executionCostNative": "0.032332041379548225"
         },
         {
           "contract": "FeeRouter",
@@ -190,21 +179,10 @@
           "gasEstimate": "1070695",
           "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
           "executionOnly": true,
-          "gasPriceWei": "20020700000",
-          "gasPriceGwei": "20.0207",
-          "executionCostWei": "21436063386500000",
-          "executionCostNative": "0.0214360633865"
-        },
-        {
-          "contract": "YieldVault",
-          "status": "ok",
-          "gasEstimate": "1040016",
-          "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
-          "executionOnly": true,
-          "gasPriceWei": "20020700000",
-          "gasPriceGwei": "20.0207",
-          "executionCostWei": "20821848331200000",
-          "executionCostNative": "0.0208218483312"
+          "gasPriceWei": "20000013225",
+          "gasPriceGwei": "20.000013225",
+          "executionCostWei": "21413914159941375",
+          "executionCostNative": "0.021413914159941375"
         }
       ]
     },
@@ -300,15 +278,15 @@
       ],
       "gasEstimates": [
         {
-          "contract": "GasRelayer",
+          "contract": "GasRelayerV2",
           "status": "ok",
-          "gasEstimate": "1038375",
+          "gasEstimate": "1332612",
           "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
           "executionOnly": true,
           "gasPriceWei": "6000000",
           "gasPriceGwei": "0.006",
-          "executionCostWei": "6230250000000",
-          "executionCostNative": "0.00000623025"
+          "executionCostWei": "7995672000000",
+          "executionCostNative": "0.000007995672"
         },
         {
           "contract": "Paymaster",
@@ -331,30 +309,19 @@
           "gasPriceGwei": "0.006",
           "executionCostWei": "6425550000000",
           "executionCostNative": "0.00000642555"
-        },
-        {
-          "contract": "YieldVault",
-          "status": "ok",
-          "gasEstimate": "1040246",
-          "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
-          "executionOnly": true,
-          "gasPriceWei": "6000000",
-          "gasPriceGwei": "0.006",
-          "executionCostWei": "6241476000000",
-          "executionCostNative": "0.000006241476"
         }
       ]
     }
   ],
   "launchReady": false,
   "knownBlockers": [
-    "GasRelayer external recipient unbound: relay() accepts a caller-supplied recipient; the production recipient/trust policy is not configured.",
+    "GasRelayerV2 authenticated-payout source requires review, source-burn hook integration and verified deployment; never use the unbound legacy relay on mainnet.",
     "YieldVault simulated yields can consume other principal when the vault is not pre-funded with sufficient real USDC.",
     "Backend payout idempotency is not durable.",
     "Mainnet AA provider and contracts are unconfigured."
   ],
   "caveats": [
-    "Constructor values in estimates are indicative placeholders only: feeRecipient=deployer, relayFee=1 USDC, gasRate=2, feeBps=30, yieldAPY=0.",
+    "Constructor values in estimates are indicative placeholders only: feeRecipient=deployer, relayFee=1 USDC, gasRate=2, feeBps=30. YieldVault is excluded; yield is disabled.",
     "Deployment estimates use only eth_estimateGas with the supplied public deployer as from; they do not send transactions or confer safety.",
     "Execution-only gas cost is gasEstimate multiplied by the gasPrice snapshot. Base cost excludes L1/security/staking/liquidity costs.",
     "This report is not an audit and does not claim audited or deploy-ready status."

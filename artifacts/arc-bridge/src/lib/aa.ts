@@ -10,6 +10,7 @@ import { createSmartAccountClient } from "permissionless/clients";
 import { SimpleSmartAccount } from "permissionless/accounts/simple";
 import { createPimlicoClient } from "permissionless/clients/pimlico";
 import { PAYMASTER_ADDRESSES } from "./paymaster";
+import { assertFeatureAvailable } from "./network";
 
 const AA_CHAIN_MAP: Record<number, Chain> = {
   11155111: sepolia,
@@ -73,6 +74,7 @@ async function getSimpleAccount(chainId: number) {
 
 /** Counterfactual SimpleAccount address for the connected MetaMask EOA on a given chain. */
 export async function getSmartAccountAddress(chainId: number): Promise<Hex> {
+  assertFeatureAvailable("gasless");
   const account = await getSimpleAccount(chainId);
   return account.address;
 }
@@ -82,6 +84,7 @@ export async function getSmartAccountAddress(chainId: number): Promise<Hex> {
  * The smart account's USDC balance in the Paymaster is consumed per UserOp.
  */
 export async function createBridgeClient(chainId: number) {
+  assertFeatureAvailable("gasless");
   const chain = getViemChain(chainId);
   const paymasterAddr = (PAYMASTER_ADDRESSES as Record<number, string | undefined>)[chainId] as Hex | undefined;
   if (!paymasterAddr) throw new Error(`No paymaster deployed for chain ${chainId}`);
@@ -132,6 +135,7 @@ export async function createBridgeClient(chainId: number) {
  * to our Paymaster with Pimlico covering the gas.
  */
 export async function createSponsoredClient(chainId: number) {
+  assertFeatureAvailable("gasless");
   const chain = getViemChain(chainId);
   const account = await getSimpleAccount(chainId);
   const url = bundlerUrl(chainId);

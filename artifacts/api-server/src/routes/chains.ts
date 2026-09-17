@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { ethers } from "ethers";
+import { isMainnetProfile, mainnetChainsForResponse } from "../lib/network";
 
 const router: IRouter = Router();
 
@@ -76,6 +77,14 @@ async function fetchRelayFee(rpcUrl: string, relayerAddress: string): Promise<st
  *   explorerUrl, relayFeeUnits (string, 6 decimals)
  */
 router.get("/chains", async (_req, res) => {
+  if (isMainnetProfile()) {
+    // There are no reviewed custom relay deployments on mainnet. Only publish
+    // official Arc/Base network and CCTP descriptors; deliberately omit any
+    // gas-relayer address and fee rather than reusing testnet values.
+    res.json({ chains: mainnetChainsForResponse() });
+    return;
+  }
+
   const chains = await Promise.all(
     CHAIN_DEFS.map(async (c) => ({
       id:                c.id,

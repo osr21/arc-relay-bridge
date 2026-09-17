@@ -18,6 +18,93 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * Returns public readiness information only. Mainnet is fail-closed while
+preparing; no deployment credentials or operational secrets are exposed.
+
+ * @summary Get active network environment and mainnet readiness
+ */
+export const GetNetworkStatusResponse = zod.object({
+  "environment": zod.enum(['mainnet', 'testnet']),
+  "configurationValid": zod.boolean().describe('False when ARC_NETWORK_ENV was malformed and mainnet fail-closed mode was selected.'),
+  "mainnet": zod.object({
+  "stage": zod.enum(['preparing']),
+  "live": zod.boolean(),
+  "features": zod.object({
+  "bridge": zod.object({
+  "enabled": zod.boolean(),
+  "reason": zod.string()
+}),
+  "relay": zod.object({
+  "enabled": zod.boolean(),
+  "reason": zod.string()
+}),
+  "gasless": zod.object({
+  "enabled": zod.boolean(),
+  "reason": zod.string()
+}),
+  "refuel": zod.object({
+  "enabled": zod.boolean(),
+  "reason": zod.string()
+}),
+  "yield": zod.object({
+  "enabled": zod.boolean(),
+  "reason": zod.string()
+})
+})
+}),
+  "activeChains": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "shortName": zod.string(),
+  "cctpDomain": zod.number(),
+  "usdcAddress": zod.string(),
+  "tokenMessenger": zod.string().optional(),
+  "messageTransmitter": zod.string().optional(),
+  "explorerUrl": zod.string().url(),
+  "rpcUrl": zod.string().url(),
+  "cctpVersion": zod.number().optional(),
+  "minFinalityThreshold": zod.number().optional(),
+  "isArc": zod.boolean().optional(),
+  "nativeCurrency": zod.object({
+  "name": zod.string(),
+  "symbol": zod.string(),
+  "decimals": zod.number()
+}).optional()
+}))
+})
+
+
+/**
+ * In the mainnet preparing profile this returns only official Arc (5042)
+and Base (8453) network descriptors. It does not publish unreviewed
+custom deployment addresses or relay fees.
+
+ * @summary List chains available in the active network profile
+ */
+export const GetChainsResponse = zod.object({
+  "chains": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "shortName": zod.string(),
+  "cctpDomain": zod.number(),
+  "usdcAddress": zod.string(),
+  "tokenMessenger": zod.string().optional(),
+  "messageTransmitter": zod.string().optional(),
+  "explorerUrl": zod.string().url(),
+  "rpcUrl": zod.string().url(),
+  "cctpVersion": zod.number().optional(),
+  "minFinalityThreshold": zod.number().optional(),
+  "isArc": zod.boolean().optional(),
+  "nativeCurrency": zod.object({
+  "name": zod.string(),
+  "symbol": zod.string(),
+  "decimals": zod.number()
+}).optional()
+}))
+})
+
+
+/**
  * @summary List indexed USDC transfers
  */
 export const getTransfersQueryPageDefault = 1;

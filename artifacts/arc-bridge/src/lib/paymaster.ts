@@ -8,6 +8,7 @@
 import { ethers } from "ethers";
 import { ChainConfig, CHAINS } from "./chains";
 import { getProvider, switchToChain, friendlyError } from "./bridge";
+import { assertBackendEnvironment, assertFeatureAvailable } from "./network";
 
 export const PAYMASTER_ABI = [
   "function balances(address user) view returns (uint256)",
@@ -165,6 +166,8 @@ export async function depositToPaymaster(
   amount: bigint,
   setStatus: (s: PaymasterStatus) => void
 ): Promise<string> {
+  assertFeatureAvailable("gasless");
+  await assertBackendEnvironment();
   const paymasterAddr = PAYMASTER_ADDRESSES[chain.id];
   if (!paymasterAddr) throw new Error("Paymaster not deployed on this chain");
 
@@ -197,6 +200,8 @@ export async function withdrawFromPaymaster(
   amount: bigint,
   setStatus: (s: PaymasterStatus) => void
 ): Promise<string> {
+  assertFeatureAvailable("gasless");
+  await assertBackendEnvironment();
   const paymasterAddr = PAYMASTER_ADDRESSES[chain.id];
   if (!paymasterAddr) throw new Error("Paymaster not deployed on this chain");
 

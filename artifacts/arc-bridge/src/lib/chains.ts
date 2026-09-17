@@ -1,3 +1,6 @@
+import { MAINNET_CHAINS, MAINNET_IRIS_API, TESTNET_IRIS_API } from "@workspace/arc-relay-sdk/mainnet";
+import { IS_MAINNET } from "./network";
+
 export interface ChainConfig {
   id: number;
   hexId: string;
@@ -35,7 +38,7 @@ export interface ChainConfig {
   logoColor: string;
 }
 
-export const CHAINS: Record<string, ChainConfig> = {
+const TESTNET_CHAINS: Record<string, ChainConfig> = {
   ARC_TESTNET: {
     id: 5042002,
     hexId: "0x4CEF52",
@@ -129,6 +132,16 @@ export const CHAINS: Record<string, ChainConfig> = {
   },
 };
 
+const MAINNET_CHAIN_CONFIG: Record<string, ChainConfig> = {
+  ARC_MAINNET: { ...MAINNET_CHAINS.ARC_MAINNET },
+  BASE_MAINNET: { ...MAINNET_CHAINS.BASE_MAINNET },
+};
+
+/** Only Arc (5042) and Base (8453) are selectable in the default mainnet-preparing build. */
+export const CHAINS: Record<string, ChainConfig> = IS_MAINNET
+  ? MAINNET_CHAIN_CONFIG
+  : TESTNET_CHAINS;
+
 export const CHAIN_LIST = Object.values(CHAINS);
 
 export function getChainById(id: number): ChainConfig | undefined {
@@ -159,7 +172,8 @@ export async function createRpcProvider(
   throw lastErr ?? new Error(`All RPCs failed for ${chain.name}`);
 }
 
-export const ATTESTATION_API = "https://iris-api-sandbox.circle.com";
+/** No sandbox Iris fallback is permitted in a mainnet build. */
+export const ATTESTATION_API = IS_MAINNET ? MAINNET_IRIS_API : TESTNET_IRIS_API;
 
 export const USDC_ABI = [
   "function approve(address spender, uint256 amount) returns (bool)",

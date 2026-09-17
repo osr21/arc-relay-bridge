@@ -7,3 +7,4 @@
 - [Workspace catalog — no typescript entry](workspace-catalog-typescript.md) — pnpm-workspace.yaml catalog has no `typescript` entry; new lib packages must use explicit version `"~5.9.3"`, not `"catalog:"`.
 - [Arc MetaMask nativeCurrency](arc-nativecurrency-config.md) — USDC/USDC/18 is correct; "must use ETH" was a myth; 10^12 skew = dapp formatting bug, not MetaMask.
 - [drpc.org free tier limits for Arc indexer](drpc-arc-limits.md) — three hard limits that must all be respected simultaneously; ignoring any one silently breaks the indexer.
+- [Local EVM test timing](local-evm-test-timing.md) — synchronous mining can expose cached gas estimates; rejection assertions must distinguish broadcast from execution.

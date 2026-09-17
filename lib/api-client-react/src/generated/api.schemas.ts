@@ -9,6 +9,91 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface NetworkFeature {
+  enabled: boolean;
+  reason: string;
+}
+
+export type MainnetReadinessStage = typeof MainnetReadinessStage[keyof typeof MainnetReadinessStage];
+
+
+export const MainnetReadinessStage = {
+  preparing: 'preparing',
+} as const;
+
+export type MainnetReadinessFeatures = {
+  bridge: NetworkFeature;
+  relay: NetworkFeature;
+  gasless: NetworkFeature;
+  refuel: NetworkFeature;
+  yield: NetworkFeature;
+};
+
+export interface MainnetReadiness {
+  stage: MainnetReadinessStage;
+  live: false;
+  features: MainnetReadinessFeatures;
+}
+
+export type NetworkChainNativeCurrency = {
+  name: string;
+  symbol: string;
+  decimals: number;
+};
+
+export interface NetworkChain {
+  id: number;
+  name: string;
+  shortName: string;
+  cctpDomain: number;
+  usdcAddress: string;
+  tokenMessenger?: string;
+  messageTransmitter?: string;
+  explorerUrl: string;
+  rpcUrl: string;
+  cctpVersion?: number;
+  minFinalityThreshold?: number;
+  isArc?: boolean;
+  nativeCurrency?: NetworkChainNativeCurrency;
+}
+
+export type NetworkStatusEnvironment = typeof NetworkStatusEnvironment[keyof typeof NetworkStatusEnvironment];
+
+
+export const NetworkStatusEnvironment = {
+  mainnet: 'mainnet',
+  testnet: 'testnet',
+} as const;
+
+export interface NetworkStatus {
+  environment: NetworkStatusEnvironment;
+  /** False when ARC_NETWORK_ENV was malformed and mainnet fail-closed mode was selected. */
+  configurationValid: boolean;
+  mainnet: MainnetReadiness;
+  activeChains: NetworkChain[];
+}
+
+export type MainnetNotReadyFeature = typeof MainnetNotReadyFeature[keyof typeof MainnetNotReadyFeature];
+
+
+export const MainnetNotReadyFeature = {
+  bridge: 'bridge',
+  relay: 'relay',
+  gasless: 'gasless',
+  refuel: 'refuel',
+  yield: 'yield',
+  'testnet-data': 'testnet-data',
+} as const;
+
+export interface MainnetNotReady {
+  error: string;
+  code: 'MAINNET_NOT_READY';
+  environment: 'mainnet';
+  stage: 'preparing';
+  feature: MainnetNotReadyFeature;
+  reason: string;
+}
+
 export interface UsdcTransfer {
   id: string;
   blockNumber: string;
@@ -133,6 +218,10 @@ export interface IndexerStats {
   cctpBurnsByDestination: DomainBreakdown[];
   cctpMintsBySource: MintDomainBreakdown[];
 }
+
+export type GetChains200 = {
+  chains: NetworkChain[];
+};
 
 export type GetTransfersParams = {
 from?: string;

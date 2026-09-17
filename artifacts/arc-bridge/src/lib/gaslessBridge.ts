@@ -43,6 +43,7 @@ import {
   isAASupported,
 } from "./aa";
 import { PAYMASTER_ADDRESSES } from "./paymaster";
+import { assertBackendEnvironment, assertFeatureAvailable } from "./network";
 
 const PAYMASTER_BALANCES_ABI = parseAbi([
   "function balances(address user) view returns (uint256)",
@@ -147,6 +148,8 @@ export async function executeBridgeGasless(
   recipient: string,
   onStatus: (s: BridgeStatus) => void
 ): Promise<void> {
+  assertFeatureAvailable("gasless");
+  await assertBackendEnvironment();
   if (!isAASupported(fromChain.id)) {
     throw new Error(
       `Gasless bridging requires Ethereum Sepolia, Base Sepolia, or Avalanche Fuji as source chain.`
@@ -378,6 +381,8 @@ export async function depositToPaymasterGasless(
   amountUnits: bigint,
   onStep: (step: string, message: string, txHash?: string) => void
 ): Promise<string> {
+  assertFeatureAvailable("gasless");
+  await assertBackendEnvironment();
   const paymasterAddr = (PAYMASTER_ADDRESSES as Record<number, string | undefined>)[chain.id];
   if (!paymasterAddr) throw new Error(`No Paymaster deployed for ${chain.name}.`);
   if (!isAASupported(chain.id)) throw new Error(`AA not supported on ${chain.name}.`);

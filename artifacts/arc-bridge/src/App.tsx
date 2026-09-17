@@ -1,32 +1,35 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
-import BridgePage     from "@/pages/BridgePage";
-import YieldPage      from "@/pages/YieldPage";
-import PaymasterPage  from "@/pages/PaymasterPage";
-import RefuelPage     from "@/pages/RefuelPage";
-import PortfolioPage  from "@/pages/PortfolioPage";
-import EcosystemPage  from "@/pages/EcosystemPage";
-import DevelopersPage from "@/pages/DevelopersPage";
-import NotFound       from "@/pages/not-found";
+import { lazy, Suspense } from "react";
+import { Router as WouterRouter, useLocation } from "wouter";
+import MainnetPreparationPage from "@/pages/MainnetPreparationPage";
+import { IS_MAINNET } from "@/lib/network";
 
-function Router() {
+const TestnetApp = lazy(() => import("./TestnetApp"));
+
+function MainnetRouter() {
+  const [location] = useLocation();
   return (
-    <Switch>
-      <Route path="/"           component={BridgePage}     />
-      <Route path="/yield"      component={YieldPage}      />
-      <Route path="/paymaster"  component={PaymasterPage}  />
-      <Route path="/refuel"     component={RefuelPage}     />
-      <Route path="/portfolio"  component={PortfolioPage}  />
-      <Route path="/ecosystem"  component={EcosystemPage}  />
-      <Route path="/developers" component={DevelopersPage} />
-      <Route component={NotFound} />
-    </Switch>
+    <MainnetPreparationPage area={
+      location.endsWith("/yield") ? "yield" :
+      location.endsWith("/paymaster") ? "paymaster" :
+      location.endsWith("/refuel") ? "refuel" :
+      location.endsWith("/portfolio") ? "portfolio" :
+      location.endsWith("/ecosystem") ? "ecosystem" :
+      location.endsWith("/developers") ? "developers" :
+      "bridge"
+    } />
   );
 }
 
 function App() {
   return (
     <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-      <Router />
+      {IS_MAINNET ? (
+        <MainnetRouter />
+      ) : (
+        <Suspense fallback={<div className="min-h-screen bg-[#0C1220]" />}>
+          <TestnetApp />
+        </Suspense>
+      )}
     </WouterRouter>
   );
 }

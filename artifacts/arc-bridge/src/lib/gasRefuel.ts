@@ -1,5 +1,6 @@
-const API_BASE = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api`;
+import { assertBackendEnvironment, assertFeatureAvailable } from "./network";
 
+const API_BASE = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api`;
 export interface GasRefuelQuote {
   destChainId: number;
   destChain: string;
@@ -42,6 +43,8 @@ export async function fetchRefuelQuote(
   destChainId: number,
   usdcUnits: string
 ): Promise<GasRefuelQuote> {
+  assertFeatureAvailable("refuel");
+  await assertBackendEnvironment();
   const url = `${API_BASE}/gasrefuel/quote?destChainId=${destChainId}&usdcAmount=${usdcUnits}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
   const data: unknown = await res.json();
@@ -54,6 +57,8 @@ export async function submitRefuel(
   destChainId: number,
   recipient: string
 ): Promise<GasRefuelResult> {
+  assertFeatureAvailable("refuel");
+  await assertBackendEnvironment();
   const url = `${API_BASE}/gasrefuel/submit`;
   const res = await fetch(url, {
     method: "POST",
@@ -70,6 +75,8 @@ export async function fetchLiquidity(): Promise<{
   deployerAddress: string;
   liquidity: LiquidityEntry[];
 }> {
+  assertFeatureAvailable("refuel");
+  await assertBackendEnvironment();
   const url = `${API_BASE}/gasrefuel/liquidity`;
   const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
   const data: unknown = await res.json();

@@ -1,3 +1,5 @@
+import { NETWORK_ENV } from "./network";
+
 /**
  * Bridge session persistence — saves in-progress bridge state to localStorage
  * so the user can resume after a page refresh or accidental close.
@@ -16,7 +18,8 @@ export interface BridgeSession {
   useGasRelay?: boolean;
 }
 
-const SESSION_KEY = "arc_bridge_session_v1";
+const SESSION_KEY = `arc_bridge_session_v1_${NETWORK_ENV}`;
+const LEGACY_TESTNET_SESSION_KEY = "arc_bridge_session_v1";
 const MAX_AGE_MS  = 48 * 60 * 60 * 1000; // 48 hours
 
 export function saveSession(session: BridgeSession): void {
@@ -29,7 +32,9 @@ export function saveSession(session: BridgeSession): void {
 
 export function loadSession(): BridgeSession | null {
   try {
-    const raw = localStorage.getItem(SESSION_KEY);
+    // A testnet resume is never surfaced in a mainnet-preparing build.
+    const raw = localStorage.getItem(SESSION_KEY) ??
+      (NETWORK_ENV === "testnet" ? localStorage.getItem(LEGACY_TESTNET_SESSION_KEY) : null);
     if (!raw) return null;
     const session = JSON.parse(raw) as BridgeSession;
     if (

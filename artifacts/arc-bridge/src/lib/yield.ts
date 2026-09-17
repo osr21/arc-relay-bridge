@@ -8,6 +8,7 @@
 import { ethers } from "ethers";
 import { ChainConfig, CHAINS } from "./chains";
 import { getProvider, switchToChain, friendlyError } from "./bridge";
+import { assertFeatureAvailable, IS_MAINNET } from "./network";
 
 export const VAULT_ABI = [
   "function apyBps() view returns (uint256)",
@@ -58,6 +59,7 @@ export interface VaultPosition {
 
 /** Whether a vault address has been deployed (not a placeholder). */
 export function isVaultDeployed(chainId: number): boolean {
+  if (IS_MAINNET) return false;
   const addr = VAULT_ADDRESSES[chainId];
   return !!addr && !addr.startsWith("PLACEHOLDER");
 }
@@ -79,6 +81,7 @@ export function fmtApy(bps: number): string {
  * Uses the API server for batched reads (avoids browser CORS).
  */
 export async function fetchAllRates(): Promise<VaultRate[]> {
+  if (IS_MAINNET) return [];
   const res  = await fetch("/api/yield/rates");
   const data = await res.json() as {
     vaults: Array<{
@@ -114,6 +117,7 @@ export async function fetchPosition(
   chain: ChainConfig,
   userAddress: string
 ): Promise<VaultPosition | null> {
+  if (IS_MAINNET) return null;
   const vaultAddress = VAULT_ADDRESSES[chain.id];
   if (!vaultAddress || vaultAddress.startsWith("PLACEHOLDER")) return null;
 
@@ -178,6 +182,7 @@ export async function depositToVault(
   amountUnits: bigint,
   onStatus: (s: DepositStatus) => void
 ): Promise<string> {
+  assertFeatureAvailable("yield");
   const vaultAddress = VAULT_ADDRESSES[chain.id];
   if (!vaultAddress || vaultAddress.startsWith("PLACEHOLDER")) {
     throw new Error(`YieldVault not deployed on ${chain.name}`);
@@ -219,6 +224,7 @@ export async function withdrawFromVault(
   chain: ChainConfig,
   onStatus: (s: DepositStatus) => void
 ): Promise<{ txHash: string; received: bigint }> {
+  assertFeatureAvailable("yield");
   const vaultAddress = VAULT_ADDRESSES[chain.id];
   if (!vaultAddress || vaultAddress.startsWith("PLACEHOLDER")) {
     throw new Error(`YieldVault not deployed on ${chain.name}`);

@@ -2,6 +2,24 @@
 
 A cross-chain USDC relay bridge built on Circle's CCTP V2, deployable to ARC Testnet. Burn USDC on a source chain and natively mint it on the destination — no wrapped tokens, no liquidity pools.
 
+## Mainnet preparation — not launched
+
+- Release scope: Arc Mainnet (5042) ↔ Base Mainnet (8453), with bridge, relay,
+  gasless and refuel. **Yield must remain disabled until a real strategy is selected.**
+- The frontend defaults to mainnet preparation, and the API defaults to the same
+  environment. Mainnet payment capabilities remain locked while deployment,
+  integration review and funding are incomplete; this is not a live bridge.
+- Explicit testnet operation uses `VITE_NETWORK_ENV=testnet` for the frontend build
+  and `ARC_NETWORK_ENV=testnet` for the API. Never mix these environments.
+- Public network parameters and launch capabilities live in the SDK mainnet
+  module. The addresses below are **testnet deployments only**; do not copy them
+  into a mainnet manifest or run the legacy `deploy-all` script for mainnet.
+- Mainnet relay requires the separate `GasRelayerV2` authenticated-hook protocol.
+  Existing testnet burns and deployed legacy contracts are not migrated.
+- Read `docs/mainnet-preflight.md` and `docs/relay-mainnet-protocol.md` before
+  continuing launch work. Preflight is read-only, does not access a key, and does
+  not authorize deployment or prove contract safety.
+
 ## Run & Operate
 
 - `pnpm --filter @workspace/arc-bridge run dev` — run the bridge frontend (reads `PORT` env)

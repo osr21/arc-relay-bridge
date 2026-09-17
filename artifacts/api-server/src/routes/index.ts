@@ -10,9 +10,15 @@ import bundlerRouter    from "./bundler";
 import gasRefuelRouter  from "./gasrefuel";
 import contractsRouter  from "./contracts";
 import indexerRouter    from "./indexer";
+import networkRouter    from "./network";
+import { mainnetSafetyGate } from "../lib/network";
 
 const router: IRouter = Router();
 
+// Keep the route tree fail-closed if it is ever mounted by another server.
+// app.ts additionally mounts this before body parsing for the public service.
+router.use(mainnetSafetyGate);
+router.use(networkRouter);
 router.use(healthRouter);
 router.use(attestRouter);
 router.use(relayRouter);

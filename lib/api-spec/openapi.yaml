@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: network
+    description: Public network profile and readiness operations
   - name: indexer
     description: Arc event indexer — USDC transfers, memos, CCTP bridge events
 paths:
@@ -26,6 +28,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /network-status:
+    get:
+      operationId: getNetworkStatus
+      tags: [network]
+      summary: Get active network environment and mainnet readiness
+      description: |
+        Returns public readiness information only. Mainnet is fail-closed while
+        preparing; no deployment credentials or operational secrets are exposed.
+      responses:
+        "200":
+          description: Network profile and readiness state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NetworkStatus"
+
+  /chains:
+    get:
+      operationId: getChains
+      tags: [network]
+      summary: List chains available in the active network profile
+      description: |
+        In the mainnet preparing profile this returns only official Arc (5042)
+        and Base (8453) network descriptors. It does not publish unreviewed
+        custom deployment addresses or relay fees.
+      responses:
+        "200":
+          description: Active chain descriptors
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [chains]
+                properties:
+                  chains:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/NetworkChain"
 
   /indexer/transfers:
     get:
@@ -168,6 +209,77 @@ components:
           type: string
       required:
         - status
+
+    NetworkFeature:
+      type: object
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        reason: { type: string }
+
+    MainnetReadiness:
+      type: object
+      required: [stage, live, features]
+      properties:
+        stage: { type: string, enum: [preparing] }
+        live: { type: boolean, const: false }
+        features:
+          type: object
+          required: [bridge, relay, gasless, refuel, yield]
+          properties:
+            bridge: { $ref: "#/components/schemas/NetworkFeature" }
+            relay: { $ref: "#/components/schemas/NetworkFeature" }
+            gasless: { $ref: "#/components/schemas/NetworkFeature" }
+            refuel: { $ref: "#/components/schemas/NetworkFeature" }
+            yield: { $ref: "#/components/schemas/NetworkFeature" }
+
+    NetworkChain:
+      type: object
+      required: [id, name, shortName, cctpDomain, usdcAddress, explorerUrl, rpcUrl]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        shortName: { type: string }
+        cctpDomain: { type: integer }
+        usdcAddress: { type: string }
+        tokenMessenger: { type: string }
+        messageTransmitter: { type: string }
+        explorerUrl: { type: string, format: uri }
+        rpcUrl: { type: string, format: uri }
+        cctpVersion: { type: integer }
+        minFinalityThreshold: { type: integer }
+        isArc: { type: boolean }
+        nativeCurrency:
+          type: object
+          required: [name, symbol, decimals]
+          properties:
+            name: { type: string }
+            symbol: { type: string }
+            decimals: { type: integer }
+
+    NetworkStatus:
+      type: object
+      required: [environment, configurationValid, mainnet, activeChains]
+      properties:
+        environment: { type: string, enum: [mainnet, testnet] }
+        configurationValid:
+          type: boolean
+          description: False when ARC_NETWORK_ENV was malformed and mainnet fail-closed mode was selected.
+        mainnet: { $ref: "#/components/schemas/MainnetReadiness" }
+        activeChains:
+          type: array
+          items: { $ref: "#/components/schemas/NetworkChain" }
+
+    MainnetNotReady:
+      type: object
+      required: [error, code, environment, stage, feature, reason]
+      properties:
+        error: { type: string }
+        code: { type: string, const: MAINNET_NOT_READY }
+        environment: { type: string, const: mainnet }
+        stage: { type: string, const: preparing }
+        feature: { type: string, enum: [bridge, relay, gasless, refuel, yield, testnet-data] }
+        reason: { type: string }
 
     UsdcTransfer:
       type: object

@@ -23,7 +23,8 @@ solc 0.8.20, optimizer 200 runs, and `evmVersion: paris`; checked-in or
 generated deployment artifacts are not trusted. Estimate constructor values
 are explicitly indicative placeholders: the supplied deployer is used as
 `feeRecipient` and relayer, with relay fee `1 USDC`, gas rate `2`, fee `30`
-basis points, and YieldVault APY `0`. An estimate failure is reported as a
+basis points. Only GasRelayerV2, Paymaster and FeeRouter are estimated;
+YieldVault is excluded because mainnet yield is disabled. An estimate failure is reported as a
 failure; no gas number is inferred.
 
 The report always contains `launchReady: false`. It is a diagnostic snapshot,
@@ -32,25 +33,27 @@ not an audit or a deployment approval. Gas cost is shown as
 exclude L1/security/staking/liquidity costs. A successful estimate does not
 establish contract safety.
 
-Known blockers are retained in every report: GasRelayer's external recipient
-is unbound, simulated YieldVault yields can consume other principal,
+Known blockers are retained in every report: GasRelayerV2 needs authenticated
+source-burn integration and verified deployment (legacy GasRelayer is unsafe),
+simulated YieldVault yields can consume other principal,
 backend payout idempotency is not durable, and the mainnet AA provider and
 contracts are unconfigured. Testnet application configuration is not changed
 by this command.
 
 ## Release scope and outstanding decisions
 
-The requested release is the full Arc Mainnet ↔ Base Mainnet app, including
-relay, gasless transactions, refuel, and yield. No mainnet release has been
+The requested release is the Arc Mainnet ↔ Base Mainnet app, including
+relay, gasless transactions and refuel. Yield is disabled by product decision
+until a real strategy is selected. No mainnet release has been
 activated and no transactions were signed by this preflight.
 
 Before a release:
 
-1. Bind the relay payout recipient and accepted fee to authenticated transfer
+1. Complete integration and review of the new relay payout recipient and accepted fee binding to authenticated transfer
    intent. A caller-supplied `recipient` is not authenticated simply because
    Circle attests to the accompanying CCTP message. Add adversarial tests
    for competing callers, modified recipients and direct minting.
-2. Replace or explicitly redesign the simulated yield product. The current
+2. Keep the simulated yield product disabled. The current
    vault caps withdrawal at its entire balance, not surplus above all user
    principal. For example, with two 100-USDC deposits and no reward funding,
    a 110-USDC first withdrawal leaves only 90 for the second depositor.

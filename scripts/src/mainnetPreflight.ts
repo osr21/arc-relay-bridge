@@ -28,7 +28,6 @@ const ENTRY_POINT_V07 = "0x0000000071727De22E5E9d8BAf0edAc6f37da032";
 const RELAY_FEE = 1_000_000n;
 const GAS_RATE = 2n;
 const FEE_BPS = 30n;
-const YIELD_APY_BPS = 0n;
 
 type CheckStatus = "ok" | "failed" | "skipped";
 
@@ -79,11 +78,11 @@ const CHAINS: ChainTarget[] = [
 
 const CONTRACTS: ContractSpec[] = [
   {
-    name: "GasRelayer",
-    file: "GasRelayer.sol",
+    name: "GasRelayerV2",
+    file: "GasRelayerV2.sol",
     constructorArgs: (chain, deployer) => [
       chain.usdc,
-      TOKEN_MESSENGER,
+      MESSAGE_TRANSMITTER,
       deployer,
       RELAY_FEE,
     ],
@@ -107,11 +106,6 @@ const CONTRACTS: ContractSpec[] = [
       chain.usdc,
       TOKEN_MESSENGER,
     ],
-  },
-  {
-    name: "YieldVault",
-    file: "YieldVault.sol",
-    constructorArgs: (chain) => [chain.usdc, YIELD_APY_BPS, "Indicative mainnet preflight"],
   },
 ];
 
@@ -458,13 +452,13 @@ async function main(): Promise<void> {
     chains: chainReports,
     launchReady: false,
     knownBlockers: [
-      "GasRelayer external recipient unbound: relay() accepts a caller-supplied recipient; the production recipient/trust policy is not configured.",
+      "GasRelayerV2 authenticated-payout source requires review, source-burn hook integration and verified deployment; never use the unbound legacy relay on mainnet.",
       "YieldVault simulated yields can consume other principal when the vault is not pre-funded with sufficient real USDC.",
       "Backend payout idempotency is not durable.",
       "Mainnet AA provider and contracts are unconfigured.",
     ],
     caveats: [
-      "Constructor values in estimates are indicative placeholders only: feeRecipient=deployer, relayFee=1 USDC, gasRate=2, feeBps=30, yieldAPY=0.",
+      "Constructor values in estimates are indicative placeholders only: feeRecipient=deployer, relayFee=1 USDC, gasRate=2, feeBps=30. YieldVault is excluded; yield is disabled.",
       "Deployment estimates use only eth_estimateGas with the supplied public deployer as from; they do not send transactions or confer safety.",
       "Execution-only gas cost is gasEstimate multiplied by the gasPrice snapshot. Base cost excludes L1/security/staking/liquidity costs.",
       "This report is not an audit and does not claim audited or deploy-ready status.",

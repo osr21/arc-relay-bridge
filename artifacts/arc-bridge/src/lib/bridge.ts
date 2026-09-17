@@ -8,6 +8,7 @@ import {
   ATTESTATION_API,
 } from "./chains";
 import { calculateFee, formatUsdc } from "./config";
+import { assertBackendEnvironment, assertFeatureAvailable, IS_MAINNET, MAINNET_NOT_LIVE_REASON } from "./network";
 
 export type BridgeStep =
   | "idle"
@@ -51,6 +52,7 @@ export async function getProvider(): Promise<ethers.BrowserProvider> {
 }
 
 export async function connectWallet(): Promise<string> {
+  if (IS_MAINNET) throw new Error(MAINNET_NOT_LIVE_REASON);
   const provider = await getProvider();
   const accounts = await provider.send("eth_requestAccounts", []);
   const list = accounts as string[];
@@ -62,6 +64,7 @@ export async function connectWallet(): Promise<string> {
 
 /** Prompt MetaMask to add the chain's USDC token to the wallet token list. */
 export async function addUsdcToWallet(chain: ChainConfig): Promise<void> {
+  if (IS_MAINNET) throw new Error(MAINNET_NOT_LIVE_REASON);
   if (!window.ethereum) throw new Error("No wallet detected.");
   await window.ethereum.request({
     method: "wallet_watchAsset",
@@ -83,6 +86,7 @@ export async function getWalletChainId(): Promise<number> {
 }
 
 export async function switchToChain(chain: ChainConfig): Promise<void> {
+  if (IS_MAINNET) throw new Error(MAINNET_NOT_LIVE_REASON);
   if (!window.ethereum) throw new Error("No wallet detected.");
 
   const explorerUrls = chain.explorerUrl ? [chain.explorerUrl] : [];
@@ -857,6 +861,9 @@ export async function executeBridge(
   onStatusChange: (status: BridgeStatus) => void,
   options?: { useGasRelay?: boolean }
 ): Promise<void> {
+  assertFeatureAvailable("bridge");
+  if (options?.useGasRelay) assertFeatureAvailable("relay");
+  await assertBackendEnvironment();
   if (fromChain.id === toChain.id) {
     throw new Error("Source and destination chains must be different.");
   }
@@ -1066,6 +1073,8 @@ export async function resumeBridge(
   feeTxHash: string | undefined,
   onStatusChange: (status: BridgeStatus) => void
 ): Promise<void> {
+  assertFeatureAvailable("bridge");
+  await assertBackendEnvironment();
   onStatusChange({
     step: "attesting",
     message: messageBytes
@@ -1168,6 +1177,8 @@ export async function resumeBridgeGasRelay(
   recipientAddress: string,
   onStatusChange: (status: BridgeStatus) => void
 ): Promise<void> {
+  assertFeatureAvailable("relay");
+  await assertBackendEnvironment();
   onStatusChange({
     step: "attesting",
     message: messageBytes

@@ -5,6 +5,7 @@ import pinoHttp from "pino-http";
 import rateLimit from "express-rate-limit";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { mainnetSafetyGate } from "./lib/network";
 
 const app: Express = express();
 
@@ -67,6 +68,10 @@ function buildCorsOrigin(): cors.CorsOptions["origin"] {
 }
 
 app.use(cors({ origin: buildCorsOrigin(), optionsSuccessStatus: 200, credentials: false }));
+// Fail closed before request bodies are parsed. This ensures a malformed payload
+// cannot bypass mainnet readiness checks and no blocked handler can initialize a
+// wallet or read a transaction-service secret.
+app.use("/api", mainnetSafetyGate);
 // 50 kb cap — generous for all legitimate API calls; blocks megabyte payloads
 // that would otherwise be forwarded raw to the Pimlico bundler proxy.
 app.use(express.json({ limit: "50kb" }));

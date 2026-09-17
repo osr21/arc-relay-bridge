@@ -20,11 +20,13 @@ import type {
   CctpMintPage,
   GetCctpBurnsParams,
   GetCctpMintsParams,
+  GetChains200,
   GetMemosParams,
   GetTransfersParams,
   HealthStatus,
   IndexerStats,
   MemoPage,
+  NetworkStatus,
   TransferPage
 } from './api.schemas';
 
@@ -106,6 +108,167 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getHealthCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetNetworkStatusUrl = () => {
+
+
+
+
+  return `/api/network-status`
+}
+
+/**
+ * Returns public readiness information only. Mainnet is fail-closed while
+preparing; no deployment credentials or operational secrets are exposed.
+
+ * @summary Get active network environment and mainnet readiness
+ */
+export const getNetworkStatus = async ( options?: RequestInit): Promise<NetworkStatus> => {
+
+  return customFetch<NetworkStatus>(getGetNetworkStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNetworkStatusQueryKey = () => {
+    return [
+    `/api/network-status`
+    ] as const;
+    }
+
+
+export const getGetNetworkStatusQueryOptions = <TData = Awaited<ReturnType<typeof getNetworkStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNetworkStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNetworkStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNetworkStatus>>> = ({ signal }) => getNetworkStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNetworkStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNetworkStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getNetworkStatus>>>
+export type GetNetworkStatusQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get active network environment and mainnet readiness
+ */
+
+export function useGetNetworkStatus<TData = Awaited<ReturnType<typeof getNetworkStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNetworkStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNetworkStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetChainsUrl = () => {
+
+
+
+
+  return `/api/chains`
+}
+
+/**
+ * In the mainnet preparing profile this returns only official Arc (5042)
+and Base (8453) network descriptors. It does not publish unreviewed
+custom deployment addresses or relay fees.
+
+ * @summary List chains available in the active network profile
+ */
+export const getChains = async ( options?: RequestInit): Promise<GetChains200> => {
+
+  return customFetch<GetChains200>(getGetChainsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetChainsQueryKey = () => {
+    return [
+    `/api/chains`
+    ] as const;
+    }
+
+
+export const getGetChainsQueryOptions = <TData = Awaited<ReturnType<typeof getChains>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getChains>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetChainsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getChains>>> = ({ signal }) => getChains({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getChains>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetChainsQueryResult = NonNullable<Awaited<ReturnType<typeof getChains>>>
+export type GetChainsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List chains available in the active network profile
+ */
+
+export function useGetChains<TData = Awaited<ReturnType<typeof getChains>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getChains>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetChainsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
