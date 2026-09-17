@@ -1,0 +1,362 @@
+{
+  "reportType": "read-only-mainnet-preflight",
+  "generatedAt": "2026-09-17T17:08:54.694Z",
+  "deployer": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+  "pinned": {
+    "cctpVersion": "V2",
+    "chains": [
+      {
+        "name": "Arc Mainnet",
+        "chainId": 5042,
+        "domain": 26,
+        "rpcUrl": "https://rpc.mainnet.arc.io",
+        "usdc": "0x3600000000000000000000000000000000000000"
+      },
+      {
+        "name": "Base Mainnet",
+        "chainId": 8453,
+        "domain": 6,
+        "rpcUrl": "https://mainnet.base.org",
+        "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+      }
+    ],
+    "tokenMessenger": "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+    "messageTransmitter": "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+    "entryPointV07": "0x0000000071727De22E5E9d8BAf0edAc6f37da032"
+  },
+  "compilation": [
+    {
+      "name": "compile GasRelayer",
+      "status": "ok",
+      "details": {
+        "source": "contracts/GasRelayer.sol",
+        "compiler": "solc 0.8.20",
+        "optimizerRuns": 200,
+        "evmVersion": "paris",
+        "bytecodeBytes": 4832
+      }
+    },
+    {
+      "name": "compile Paymaster",
+      "status": "ok",
+      "details": {
+        "source": "contracts/Paymaster.sol",
+        "compiler": "solc 0.8.20",
+        "optimizerRuns": 200,
+        "evmVersion": "paris",
+        "bytecodeBytes": 7380
+      }
+    },
+    {
+      "name": "compile FeeRouter",
+      "status": "ok",
+      "details": {
+        "source": "contracts/FeeRouter.sol",
+        "compiler": "solc 0.8.20",
+        "optimizerRuns": 200,
+        "evmVersion": "paris",
+        "bytecodeBytes": 4999
+      }
+    },
+    {
+      "name": "compile YieldVault",
+      "status": "ok",
+      "details": {
+        "source": "contracts/YieldVault.sol",
+        "compiler": "solc 0.8.20",
+        "optimizerRuns": 200,
+        "evmVersion": "paris",
+        "bytecodeBytes": 5127
+      }
+    }
+  ],
+  "chains": [
+    {
+      "name": "Arc Mainnet",
+      "chainId": 5042,
+      "domain": 26,
+      "rpcUrl": "https://rpc.mainnet.arc.io",
+      "checks": [
+        {
+          "name": "actual chainId",
+          "status": "ok",
+          "details": {
+            "expected": 5042,
+            "actual": 5042
+          }
+        },
+        {
+          "name": "MessageTransmitter.localDomain",
+          "status": "ok",
+          "details": {
+            "expected": 26,
+            "actual": 26,
+            "matches": true
+          }
+        },
+        {
+          "name": "USDC metadata",
+          "status": "ok",
+          "details": {
+            "expectedDecimals": 6,
+            "decimals": 6,
+            "expectedSymbol": "USDC",
+            "symbol": "USDC",
+            "matches": true
+          }
+        },
+        {
+          "name": "deployer balances",
+          "status": "ok",
+          "details": {
+            "deployer": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+            "nativeBalanceWei": "5764232883917194890",
+            "nativeBalance": "5.76423288391719489",
+            "usdcBalanceRaw": "5764232",
+            "usdcBalance": "5.764232"
+          }
+        },
+        {
+          "name": "TokenMessenger code",
+          "status": "ok",
+          "details": {
+            "address": "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+            "hasCode": true,
+            "systemContractException": false
+          }
+        },
+        {
+          "name": "MessageTransmitter code",
+          "status": "ok",
+          "details": {
+            "address": "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+            "hasCode": true,
+            "systemContractException": false
+          }
+        },
+        {
+          "name": "EntryPoint v0.7 code",
+          "status": "ok",
+          "details": {
+            "address": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+            "hasCode": true,
+            "systemContractException": false
+          }
+        },
+        {
+          "name": "USDC code",
+          "status": "ok",
+          "details": {
+            "address": "0x3600000000000000000000000000000000000000",
+            "hasCode": true,
+            "systemContractException": false
+          }
+        },
+        {
+          "name": "gasPrice snapshot",
+          "status": "ok",
+          "details": {
+            "gasPriceWei": "20020700000",
+            "gasPriceGwei": "20.0207"
+          }
+        }
+      ],
+      "gasEstimates": [
+        {
+          "contract": "GasRelayer",
+          "status": "ok",
+          "gasEstimate": "1038145",
+          "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+          "executionOnly": true,
+          "gasPriceWei": "20020700000",
+          "gasPriceGwei": "20.0207",
+          "executionCostWei": "20784389601500000",
+          "executionCostNative": "0.0207843896015"
+        },
+        {
+          "contract": "Paymaster",
+          "status": "ok",
+          "gasEstimate": "1616601",
+          "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+          "executionOnly": true,
+          "gasPriceWei": "20020700000",
+          "gasPriceGwei": "20.0207",
+          "executionCostWei": "32365483640700000",
+          "executionCostNative": "0.0323654836407"
+        },
+        {
+          "contract": "FeeRouter",
+          "status": "ok",
+          "gasEstimate": "1070695",
+          "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+          "executionOnly": true,
+          "gasPriceWei": "20020700000",
+          "gasPriceGwei": "20.0207",
+          "executionCostWei": "21436063386500000",
+          "executionCostNative": "0.0214360633865"
+        },
+        {
+          "contract": "YieldVault",
+          "status": "ok",
+          "gasEstimate": "1040016",
+          "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+          "executionOnly": true,
+          "gasPriceWei": "20020700000",
+          "gasPriceGwei": "20.0207",
+          "executionCostWei": "20821848331200000",
+          "executionCostNative": "0.0208218483312"
+        }
+      ]
+    },
+    {
+      "name": "Base Mainnet",
+      "chainId": 8453,
+      "domain": 6,
+      "rpcUrl": "https://mainnet.base.org",
+      "checks": [
+        {
+          "name": "actual chainId",
+          "status": "ok",
+          "details": {
+            "expected": 8453,
+            "actual": 8453
+          }
+        },
+        {
+          "name": "MessageTransmitter.localDomain",
+          "status": "ok",
+          "details": {
+            "expected": 6,
+            "actual": 6,
+            "matches": true
+          }
+        },
+        {
+          "name": "USDC metadata",
+          "status": "ok",
+          "details": {
+            "expectedDecimals": 6,
+            "decimals": 6,
+            "expectedSymbol": "USDC",
+            "symbol": "USDC",
+            "matches": true
+          }
+        },
+        {
+          "name": "deployer balances",
+          "status": "ok",
+          "details": {
+            "deployer": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+            "nativeBalanceWei": "1679272970395614",
+            "nativeBalance": "0.001679272970395614",
+            "usdcBalanceRaw": "533750",
+            "usdcBalance": "0.53375"
+          }
+        },
+        {
+          "name": "TokenMessenger code",
+          "status": "ok",
+          "details": {
+            "address": "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+            "hasCode": true,
+            "systemContractException": false
+          }
+        },
+        {
+          "name": "MessageTransmitter code",
+          "status": "ok",
+          "details": {
+            "address": "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+            "hasCode": true,
+            "systemContractException": false
+          }
+        },
+        {
+          "name": "EntryPoint v0.7 code",
+          "status": "ok",
+          "details": {
+            "address": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+            "hasCode": true,
+            "systemContractException": false
+          }
+        },
+        {
+          "name": "USDC code",
+          "status": "ok",
+          "details": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "hasCode": true,
+            "systemContractException": false
+          }
+        },
+        {
+          "name": "gasPrice snapshot",
+          "status": "ok",
+          "details": {
+            "gasPriceWei": "6000000",
+            "gasPriceGwei": "0.006"
+          }
+        }
+      ],
+      "gasEstimates": [
+        {
+          "contract": "GasRelayer",
+          "status": "ok",
+          "gasEstimate": "1038375",
+          "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+          "executionOnly": true,
+          "gasPriceWei": "6000000",
+          "gasPriceGwei": "0.006",
+          "executionCostWei": "6230250000000",
+          "executionCostNative": "0.00000623025"
+        },
+        {
+          "contract": "Paymaster",
+          "status": "ok",
+          "gasEstimate": "1616831",
+          "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+          "executionOnly": true,
+          "gasPriceWei": "6000000",
+          "gasPriceGwei": "0.006",
+          "executionCostWei": "9700986000000",
+          "executionCostNative": "0.000009700986"
+        },
+        {
+          "contract": "FeeRouter",
+          "status": "ok",
+          "gasEstimate": "1070925",
+          "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+          "executionOnly": true,
+          "gasPriceWei": "6000000",
+          "gasPriceGwei": "0.006",
+          "executionCostWei": "6425550000000",
+          "executionCostNative": "0.00000642555"
+        },
+        {
+          "contract": "YieldVault",
+          "status": "ok",
+          "gasEstimate": "1040246",
+          "from": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+          "executionOnly": true,
+          "gasPriceWei": "6000000",
+          "gasPriceGwei": "0.006",
+          "executionCostWei": "6241476000000",
+          "executionCostNative": "0.000006241476"
+        }
+      ]
+    }
+  ],
+  "launchReady": false,
+  "knownBlockers": [
+    "GasRelayer external recipient unbound: relay() accepts a caller-supplied recipient; the production recipient/trust policy is not configured.",
+    "YieldVault simulated yields can consume other principal when the vault is not pre-funded with sufficient real USDC.",
+    "Backend payout idempotency is not durable.",
+    "Mainnet AA provider and contracts are unconfigured."
+  ],
+  "caveats": [
+    "Constructor values in estimates are indicative placeholders only: feeRecipient=deployer, relayFee=1 USDC, gasRate=2, feeBps=30, yieldAPY=0.",
+    "Deployment estimates use only eth_estimateGas with the supplied public deployer as from; they do not send transactions or confer safety.",
+    "Execution-only gas cost is gasEstimate multiplied by the gasPrice snapshot. Base cost excludes L1/security/staking/liquidity costs.",
+    "This report is not an audit and does not claim audited or deploy-ready status."
+  ]
+}

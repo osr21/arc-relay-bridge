@@ -15,6 +15,7 @@
     "deploy-all": "tsx ./src/deployAll.ts",
     "fund-paymaster": "tsx ./src/fundPaymaster.ts",
     "lint-contract": "tsx ./src/lint-arc-contract.ts",
+    "mainnet-preflight": "tsx ./src/mainnetPreflight.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
