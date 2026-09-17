@@ -3,7 +3,6 @@ import { MAINNET_RELEASE } from "@workspace/arc-relay-sdk/mainnet";
 import {
   getNetworkProfile,
   mainnetChainsForResponse,
-  testnetChainsForResponse,
 } from "../lib/network";
 
 const router: IRouter = Router();
@@ -25,9 +24,7 @@ router.get("/network-status", (_req, res) => {
       live: MAINNET_RELEASE.live,
       features: MAINNET_RELEASE.features,
     },
-    activeChains: profile.environment === "mainnet"
-      ? mainnetChainsForResponse()
-      : testnetChainsForResponse(),
+    activeChains: mainnetChainsForResponse(),
   });
 });
 

@@ -10,23 +10,20 @@ import {
   switchToChain,
   executeBridge,
   resumeBridge,
-  resumeBridgeGasRelay,
   friendlyError,
   addUsdcToWallet,
   GAS_RELAY_FEE_UNITS,
 } from "@/lib/bridge";
-import { calculateFee, formatUsdc, FEE_BPS, isFeeActive } from "@/lib/config";
+import { formatUsdc } from "@/lib/config";
 import { BridgeSession, saveSession, loadSession, clearSession } from "@/lib/session";
 import { BridgeHistoryEntry, saveBridgeHistory, loadBridgeHistory } from "@/lib/history";
-import { isAASupported } from "@/lib/aa";
-import { executeBridgeGasless, getSmartAccountAddress } from "@/lib/gaslessBridge";
-import { fetchSmartAccountPaymasterBalance } from "@/lib/paymaster";
 import { WalletButton } from "@/components/WalletButton";
 import { ChainSelector } from "@/components/ChainSelector";
 import { StepProgress } from "@/components/StepProgress";
 import { TxLink } from "@/components/TxLink";
 import { cn } from "@/lib/utils";
 import { ethers } from "ethers";
+import { isAASupported } from "@/lib/aa";
 
 function safeParseBalance(balance: string): number | null {
   const n = parseFloat(balance);
@@ -34,26 +31,27 @@ function safeParseBalance(balance: string): number | null {
 }
 
 export default function BridgePage() {
-  const [fromChain, setFromChain] = useState<ChainConfig>(CHAINS.ETH_SEPOLIA);
-  const [toChain, setToChain]     = useState<ChainConfig>(CHAINS.ARC_TESTNET);
+  const [fromChain, setFromChain] = useState<ChainConfig>(CHAINS.ARC_MAINNET);
+  const [toChain, setToChain]     = useState<ChainConfig>(CHAINS.BASE_MAINNET);
   const [amount, setAmount]       = useState("");
   const [recipient, setRecipient] = useState("");
   const [useCustomRecipient, setUseCustomRecipient] = useState(false);
-  const [useGasRelay, setUseGasRelay] = useState(false);
-  const [useGasless, setUseGasless]   = useState(false);
+  const useGasRelay = false;
+  const setUseGasRelay = (_value: boolean) => undefined;
+  const useGasless = false;
+  const setUseGasless = (_value: boolean) => undefined;
+  const saWalletBalance = "—";
+  const saAddress: string | null = null;
+  const saAddressCopied = false;
+  const setSaAddressCopied = (_value: boolean) => undefined;
+  const saPaymasterBalance: bigint | null = null;
+  const saEntryPointDeposit: bigint | null = null;
 
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
   const [walletChainId, setWalletChainId] = useState<number | null>(null);
   const [fromBalance, setFromBalance]     = useState<string>("—");
   const [toBalance, setToBalance]         = useState<string>("—");
   const [loadingBalances, setLoadingBalances] = useState(false);
-  const [saWalletBalance, setSaWalletBalance]       = useState<string>("—");
-  const [saAddress, setSaAddress]                   = useState<string | null>(null);
-  const [saAddressCopied, setSaAddressCopied]       = useState(false);
-  const [saPaymasterBalance, setSaPaymasterBalance]       = useState<bigint | null>(null);
-  const [saPaymasterPaused, setSaPaymasterPaused]         = useState(false);
-  const [saEntryPointDeposit, setSaEntryPointDeposit]     = useState<bigint | null>(null);
-  const [oraclePrice, setOraclePrice]     = useState<string | null>(null);
 
   const [bridgeStatus, setBridgeStatus] = useState<BridgeStatus>({
     step: "idle",
@@ -98,54 +96,6 @@ export default function BridgePage() {
 
   useEffect(() => { refreshBalances(); }, [refreshBalances]);
 
-  // Load the smart account's own USDC wallet balance whenever gasless mode, source chain,
-  // or connected wallet changes. walletAddress is included so the balance refreshes when
-  // the user connects or switches accounts — the SimpleAccount address derives from the owner EOA.
-  useEffect(() => {
-    if (!useGasless || !isAASupported(fromChain.id) || !walletAddress) {
-      setSaWalletBalance("—");
-      setSaAddress(null);
-      return;
-    }
-    let cancelled = false;
-    getSmartAccountAddress(fromChain.id)
-      .then(addr => {
-        if (!cancelled) setSaAddress(addr);
-        return getUsdcBalance(addr, fromChain);
-      })
-      .then(bal => { if (!cancelled) setSaWalletBalance(bal); })
-      .catch(() => { if (!cancelled) { setSaWalletBalance("—"); setSaAddress(null); } });
-    return () => { cancelled = true; };
-  }, [useGasless, fromChain, walletAddress]);
-
-  // Fetch the smart account's Paymaster deposit balance whenever gasless mode, chain, or SA address changes.
-  // This is distinct from saWalletBalance — the Paymaster balance is USDC locked inside the
-  // Paymaster contract to pay gas, not the USDC sitting at the smart account address.
-  useEffect(() => {
-    if (!useGasless || !isAASupported(fromChain.id) || !saAddress) {
-      setSaPaymasterBalance(null);
-      setSaPaymasterPaused(false);
-      setSaEntryPointDeposit(null);
-      return;
-    }
-    let cancelled = false;
-    fetchSmartAccountPaymasterBalance(fromChain, saAddress)
-      .then(({ available, paused, entryPointDeposit }) => {
-        if (!cancelled) {
-          setSaPaymasterBalance(available);
-          setSaPaymasterPaused(paused);
-          setSaEntryPointDeposit(entryPointDeposit);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setSaPaymasterBalance(null);
-          setSaPaymasterPaused(false);
-          setSaEntryPointDeposit(null);
-        }
-      });
-    return () => { cancelled = true; };
-  }, [useGasless, fromChain, saAddress]);
 
   // Pre-select source chain from URL param (?from=chainId) — used by Portfolio "Bridge to Arc" links
   useEffect(() => {
@@ -153,9 +103,9 @@ export default function BridgePage() {
     const fromParam = params.get("from");
     if (fromParam) {
       const chain = getChainById(parseInt(fromParam, 10));
-      if (chain && chain.id !== CHAINS.ARC_TESTNET.id) {
+      if (chain && chain.id !== CHAINS.ARC_MAINNET.id) {
         setFromChain(chain);
-        setToChain(CHAINS.ARC_TESTNET);
+        setToChain(CHAINS.ARC_MAINNET);
       }
     }
   }, []);
@@ -169,21 +119,6 @@ export default function BridgePage() {
       if (from && to) setResumeSession(session);
       else clearSession();
     }
-  }, []);
-
-  // Poll Band Protocol oracle price (Arc Testnet) every 30 seconds
-  useEffect(() => {
-    async function fetchOraclePrice() {
-      try {
-        const res = await fetch("/api/oracle/price");
-        if (!res.ok) return;
-        const data = await res.json() as { rateFormatted: string };
-        if (data.rateFormatted) setOraclePrice(`$${data.rateFormatted}`);
-      } catch { /* non-fatal */ }
-    }
-    void fetchOraclePrice();
-    const interval = setInterval(fetchOraclePrice, 30_000);
-    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -212,10 +147,6 @@ export default function BridgePage() {
     };
   }, []);
 
-  // Disable gasless mode automatically when switching to a chain that doesn't support AA
-  useEffect(() => {
-    if (!isAASupported(fromChain.id)) setUseGasless(false);
-  }, [fromChain.id]);
 
   // Attestation elapsed timer — counts up every second while waiting for Circle Iris
   useEffect(() => {
@@ -297,28 +228,28 @@ export default function BridgePage() {
       ) {
         currentStepRef.current = status.step;
       }
-      if (status.step === "attesting" && status.burnTxHash) {
+      if ((status.step === "burning" || status.step === "attesting" || status.step === "minting") && status.burnTxHash) {
+        let amountUnits = "0";
+        try { amountUnits = ethers.parseUnits(amount.trim(), 6).toString(); } catch { /* validation follows */ }
         saveSession({
           burnTxHash:   status.burnTxHash,
           feeTxHash:    status.feeTxHash,
           messageBytes: status.messageBytes,
+          messageHash: status.messageBytes ? ethers.keccak256(status.messageBytes) : undefined,
+          sourceMessageHash: status.messageBytes ? ethers.keccak256(status.messageBytes) : undefined,
+          sourceLogIndex: status.sourceLogIndex,
           fromChainId:  fromChain.id,
           toChainId:    toChain.id,
           amount,
+          amountUnits,
           recipient:    effectiveRecipient,
           savedAt:      Date.now(),
-          useGasRelay:  useGasRelay && !!toChain.gasRelayerAddress,
         });
       }
     };
 
     try {
-      if (useGasless && isAASupported(fromChain.id)) {
-        await executeBridgeGasless(fromChain, toChain, amount, effectiveRecipient, trackStatus);
-      } else {
-        await executeBridge(fromChain, toChain, amount, effectiveRecipient, trackStatus,
-          { useGasRelay: useGasRelay && !!toChain.gasRelayerAddress });
-      }
+      await executeBridge(fromChain, toChain, amount, effectiveRecipient, trackStatus);
       clearSession();
       if (lastBurnTxRef.current) {
         saveBridgeHistory({
@@ -369,26 +300,17 @@ export default function BridgePage() {
     };
 
     try {
-      if (activeSession.useGasRelay && to.gasRelayerAddress) {
-        // Gas relay path: burn's mintRecipient was the GasRelayer contract.
-        // Must call the relay API — receiveMessage would mint to GasRelayer, not the user.
-        await resumeBridgeGasRelay(
+      await resumeBridge(
           from, to,
           activeSession.burnTxHash,
           activeSession.messageBytes,
           activeSession.feeTxHash,
           activeSession.recipient,
+          activeSession.amount,
+          activeSession.sourceMessageHash,
+          activeSession.sourceLogIndex,
           trackResumeStatus,
         );
-      } else {
-        await resumeBridge(
-          from, to,
-          activeSession.burnTxHash,
-          activeSession.messageBytes,
-          activeSession.feeTxHash,
-          trackResumeStatus,
-        );
-      }
       clearSession();
       if (lastBurnTxRef.current) {
         saveBridgeHistory({
@@ -438,19 +360,12 @@ export default function BridgePage() {
   const parsedAmount   = parseFloat(amount);
   const amountIsValid  = amount !== "" && !isNaN(parsedAmount) && parsedAmount > 0 && !/e/i.test(amount.trim());
   const sameChain      = fromChain.id === toChain.id;
-  const feeEnabled     = isFeeActive();
-
-  // Live fee breakdown — computed from raw input
-  const grossUnits = amountIsValid
-    ? (() => { try { return ethers.parseUnits(amount.trim(), 6); } catch { return null; } })()
-    : null;
-  const feeBreakdown = grossUnits !== null ? calculateFee(grossUnits) : null;
 
   const walletChain    = walletChainId ? getChainById(walletChainId) : null;
 
   // In gasless mode the USDC comes from the smart account's own wallet, not the EOA.
-  const gaslessActive    = useGasless && isAASupported(fromChain.id);
-  const effectiveBalance = gaslessActive ? saWalletBalance : fromBalance;
+  const gaslessActive    = false;
+  const effectiveBalance = fromBalance;
   const fromBalanceNum   = safeParseBalance(effectiveBalance);
 
   // Insufficient balance — only flag when balance is known (not still loading)
@@ -460,9 +375,7 @@ export default function BridgePage() {
     parsedAmount > fromBalanceNum;
 
   // Relay-fee minimum guard — net received must be > 0 after all fees deducted
-  const relayFeeUnits = useGasRelay && toChain.gasRelayerAddress ? GAS_RELAY_FEE_UNITS : 0n;
-  const netReceived   = feeBreakdown ? feeBreakdown.bridgeAmount - relayFeeUnits : null;
-  const belowRelayMin = netReceived !== null && netReceived <= 0n && relayFeeUnits > 0n;
+  const belowRelayMin = false;
 
   // Estimated bridge time — Arc source needs finalized attestation (~3–5 min), others ~1–3 min
   const estimatedTime = fromChain.isArc ? "~3–5 min" : "~1–3 min";
@@ -476,18 +389,15 @@ export default function BridgePage() {
   // Block gasless bridging when the Paymaster deposit is known to be 0 — the Paymaster
   // will reject the UserOp at simulation time, wasting the user's time.
   // null means still loading (don't block), 0n means confirmed empty (block).
-  const saNoPaymasterDeposit = gaslessActive && saPaymasterBalance === 0n;
+  const saNoPaymasterDeposit = false;
   // Block gasless bridging when the Paymaster is paused — validatePaymasterUserOp will
   // revert on-chain regardless of balance, so submitting is always wasted effort.
-  const saPaymasterIsPaused = gaslessActive && saPaymasterPaused;
+  const saPaymasterIsPaused = false;
   // Block gasless bridging when the Paymaster's ETH gas reserve in the EntryPoint is too
   // low — Pimlico rejects the UserOp before even calling validatePaymasterUserOp.
   // Threshold: 0.001 ETH (1e15 wei). null = still loading (don't block).
   const MIN_ENTRY_POINT_DEPOSIT = 1_000_000_000_000_000n; // 0.001 ETH in wei
-  const saEntryPointDepositLow =
-    gaslessActive &&
-    saEntryPointDeposit !== null &&
-    saEntryPointDeposit < MIN_ENTRY_POINT_DEPOSIT;
+  const saEntryPointDepositLow = false;
 
   const canBridge =
     !!walletAddress &&
@@ -522,26 +432,6 @@ export default function BridgePage() {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <a href="/portfolio"
-            className="flex items-center gap-1.5 text-xs text-[#4F9CF9] hover:text-blue-300 font-medium transition-colors">
-            Portfolio ↗
-          </a>
-          <a href="/paymaster"
-            className="flex items-center gap-1.5 text-xs text-violet-400 hover:text-violet-300 font-medium transition-colors">
-            Paymaster ↗
-          </a>
-          <a href="/yield"
-            className="flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 font-medium transition-colors">
-            Yield ↗
-          </a>
-          <a href="/refuel"
-            className="flex items-center gap-1.5 text-xs text-orange-400 hover:text-orange-300 font-medium transition-colors">
-            Refuel ↗
-          </a>
-          <a href="https://faucet.circle.com" target="_blank" rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-[#4F9CF9] transition-colors">
-            Faucet <ExternalLink className="w-3 h-3" />
-          </a>
           {fromChain.explorerUrl ? (
             <a href={fromChain.explorerUrl} target="_blank" rel="noopener noreferrer"
               className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-[#4F9CF9] transition-colors">
@@ -564,17 +454,9 @@ export default function BridgePage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-white font-bold text-lg">Bridge USDC</h2>
-                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                    <p className="text-slate-400 text-xs">
-                      Burn on source · Attest · Mint natively on destination
-                    </p>
-                    {oraclePrice && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400/80 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                        <span className="w-1 h-1 rounded-full bg-emerald-400 animate-pulse" />
-                        USDC {oraclePrice} · Band
-                      </span>
-                    )}
-                  </div>
+                  <p className="text-slate-400 text-xs mt-0.5">
+                    Burn on source · Attest · Mint natively on destination
+                  </p>
                 </div>
                 <button
                   onClick={refreshBalances}
@@ -634,7 +516,7 @@ export default function BridgePage() {
                   ERC-20 token row added via wallet_watchAsset are the SAME funds
                   viewed two ways (18-dec native vs 6-dec ERC-20). Users read the
                   two agreeing "USDC" rows as a double balance, so explain it. */}
-              {walletChainId === CHAINS.ARC_TESTNET.id && !arcNoticeDismissed && (
+              {walletChainId === CHAINS.ARC_MAINNET.id && !arcNoticeDismissed && (
                 <div className="flex items-start justify-between gap-3 px-4 py-3 bg-sky-500/10 border border-sky-500/30 rounded-xl">
                   <div className="flex items-start gap-2">
                     <Info className="w-4 h-4 text-sky-400 mt-0.5 flex-shrink-0" />
@@ -799,7 +681,7 @@ export default function BridgePage() {
               </div>
 
               {/* ── Gas Relay toggle ── */}
-              {toChain.gasRelayerAddress && (
+              {false && toChain.gasRelayerAddress && (
                 <div className="flex items-center justify-between px-4 py-3 bg-slate-800/30 rounded-xl border border-slate-700/40">
                   <div className="flex items-start gap-2">
                     <Zap className="w-3.5 h-3.5 text-[#4F9CF9] mt-0.5 flex-shrink-0" />
@@ -831,7 +713,7 @@ export default function BridgePage() {
               )}
 
               {/* ── ERC-4337 Gasless Bridge toggle ── */}
-              {isAASupported(fromChain.id) && (
+              {false && isAASupported(fromChain.id) && (
                 <div className={cn(
                   "flex items-center justify-between px-4 py-3 rounded-xl border transition-all",
                   useGasless
@@ -873,7 +755,7 @@ export default function BridgePage() {
               )}
 
               {/* ── Gasless mode info banner ── */}
-              {useGasless && isAASupported(fromChain.id) && (
+              {false && useGasless && isAASupported(fromChain.id) && (
                 <div className={cn(
                   "flex items-start gap-2 px-4 py-3 rounded-xl border",
                   saPaymasterIsPaused
@@ -991,7 +873,7 @@ export default function BridgePage() {
                           <button
                             type="button"
                             onClick={() => {
-                              navigator.clipboard.writeText(saAddress).then(() => {
+                              navigator.clipboard.writeText(saAddress!).then(() => {
                                 setSaAddressCopied(true);
                                 setTimeout(() => setSaAddressCopied(false), 2000);
                               }).catch(() => {});
@@ -1017,45 +899,18 @@ export default function BridgePage() {
                 </div>
               )}
 
-              {/* ── Fee & Bridge Summary ── */}
-              {amountIsValid && !sameChain && feeBreakdown && (
+              {/* ── Bridge Summary ── */}
+              {amountIsValid && !sameChain && (
                 <div className="px-4 py-3 bg-slate-800/40 rounded-xl border border-slate-700/40 space-y-2">
                   <div className="flex justify-between text-xs">
                     <span className="text-slate-500">You send</span>
                     <span className="text-white font-medium">{amount} USDC</span>
                   </div>
 
-                  {feeBreakdown.active && (
-                    <div className="flex justify-between text-xs">
-                      <span className="flex items-center gap-1 text-slate-500">
-                        <Zap className="w-3 h-3 text-[#4F9CF9]" />
-                        Protocol fee ({FEE_BPS / 100}%)
-                      </span>
-                      <span className="text-slate-300 font-mono">
-                        −{formatUsdc(feeBreakdown.feeAmount)} USDC
-                      </span>
-                    </div>
-                  )}
-
-                  {useGasRelay && toChain.gasRelayerAddress && (
-                    <div className="flex justify-between text-xs">
-                      <span className="flex items-center gap-1 text-slate-500">
-                        <Zap className="w-3 h-3 text-purple-400" />
-                        Relay fee (gasless)
-                      </span>
-                      <span className="text-slate-300 font-mono">
-                        −{formatUsdc(GAS_RELAY_FEE_UNITS)} USDC
-                      </span>
-                    </div>
-                  )}
-
                   <div className="border-t border-slate-700/60 pt-2 flex justify-between text-xs">
                     <span className="text-slate-500">You receive</span>
                     <span className="text-emerald-400 font-semibold">
-                      {formatUsdc(
-                        feeBreakdown.bridgeAmount -
-                          (useGasRelay && toChain.gasRelayerAddress ? GAS_RELAY_FEE_UNITS : 0n)
-                      )} USDC
+                      {amount} USDC
                     </span>
                   </div>
 
@@ -1080,8 +935,8 @@ export default function BridgePage() {
                   <StepProgress
                     step={bridgeStatus.step}
                     failedAtStep={bridgeStatus.failedAtStep}
-                    hasFee={feeEnabled && !gaslessActive}
-                    stepLabels={useGasRelay && toChain.gasRelayerAddress ? { minting: "Relay" } : undefined}
+                    hasFee={false}
+                    stepLabels={undefined}
                   />
 
                   {/* Attestation elapsed timer */}
@@ -1227,31 +1082,11 @@ export default function BridgePage() {
             </div>
           </div>
 
-          {/* ── Fee notice / setup prompt ── */}
-          {feeEnabled ? (
-            <div className="px-4 py-3 bg-[#111827]/60 border border-[#4F9CF9]/10 rounded-xl">
-              <div className="flex items-start gap-2">
-                <Zap className="w-3.5 h-3.5 text-[#4F9CF9] mt-0.5 flex-shrink-0" />
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  A <span className="text-slate-400 font-medium">{FEE_BPS / 100}% protocol fee</span> is
-                  collected on each bridge transfer — deducted from the sent amount on the source chain
-                  before bridging.
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="px-4 py-3 bg-[#111827]/60 border border-amber-500/10 rounded-xl">
-              <div className="flex items-start gap-2">
-                <Info className="w-3.5 h-3.5 text-amber-500/70 mt-0.5 flex-shrink-0" />
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Fee collection is inactive.{" "}
-                  Set the <span className="text-slate-400 font-mono">VITE_FEE_RECIPIENT</span> secret
-                  to your wallet address to start earning a{" "}
-                  <span className="text-slate-400">{FEE_BPS / 100}% protocol fee</span> on each transfer.
-                </p>
-              </div>
-            </div>
-          )}
+          <div className="px-4 py-3 bg-[#111827]/60 border border-emerald-500/10 rounded-xl">
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              Standard CCTP V2 bridge · zero application fee. The amount received equals the amount sent.
+            </p>
+          </div>
 
           {/* ── Info footer ── */}
           <div className="px-4 py-3 bg-[#111827]/60 border border-white/[0.05] rounded-xl">
@@ -1259,10 +1094,7 @@ export default function BridgePage() {
               <Info className="w-3.5 h-3.5 text-slate-500 mt-0.5 flex-shrink-0" />
               <p className="text-[11px] text-slate-500 leading-relaxed">
                 Uses Circle CCTP V2 — USDC is burned on source and natively minted on destination.
-                Arc Testnet CCTP Domain: <span className="text-slate-400 font-mono">26</span>.
-                Get testnet USDC from the{" "}
-                <a href="https://faucet.circle.com" target="_blank" rel="noopener noreferrer"
-                  className="text-[#4F9CF9] hover:underline">Circle Faucet</a>.
+                 Arc Mainnet CCTP Domain: <span className="text-slate-400 font-mono">26</span>.
               </p>
             </div>
           </div>
@@ -1272,7 +1104,7 @@ export default function BridgePage() {
             <a href="https://docs.arc.io" target="_blank" rel="noopener noreferrer"
               className="flex items-center gap-2 px-3 py-2 bg-[#111827]/60 border border-white/[0.05] rounded-xl hover:border-[#4F9CF9]/30 transition-all group">
               <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0"
-                style={{ background: CHAINS.ARC_TESTNET.logoColor }}>⬡</span>
+                style={{ background: CHAINS.ARC_MAINNET.logoColor }}>⬡</span>
               <div className="min-w-0">
                 <div className="text-xs text-white font-medium truncate">Arc Docs</div>
                 <div className="text-[10px] text-slate-500">docs.arc.io</div>

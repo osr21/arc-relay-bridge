@@ -1,14 +1,11 @@
 import {
   MAINNET_CHAINS,
   MAINNET_RELEASE,
-  parseNetworkEnvironment,
-  type NetworkEnvironment,
 } from "@workspace/arc-relay-sdk/mainnet";
-import { ALL_CHAINS } from "@workspace/arc-relay-sdk/chains";
 import type { RequestHandler } from "express";
 
 export type NetworkProfile = {
-  environment: NetworkEnvironment;
+  environment: "mainnet";
   invalidEnvironment: boolean;
 };
 
@@ -42,16 +39,12 @@ function normalizePath(path: string): string {
  * Resolve the environment at request/startup time. Invalid values deliberately
  * resolve to mainnet so a typo can never enable the testnet money-moving paths.
  */
-export function getNetworkProfile(value: unknown = process.env["ARC_NETWORK_ENV"]): NetworkProfile {
-  try {
-    return { environment: parseNetworkEnvironment(value), invalidEnvironment: false };
-  } catch {
-    return { environment: "mainnet", invalidEnvironment: true };
-  }
+export function getNetworkProfile(_ignoredLegacyValue?: unknown): NetworkProfile {
+  return { environment: "mainnet", invalidEnvironment: false };
 }
 
 export function isMainnetProfile(): boolean {
-  return getNetworkProfile().environment === "mainnet";
+  return true;
 }
 
 export function blockedFeatureForPath(path: string): MainnetBlockedFeature | null {
@@ -70,11 +63,7 @@ function isExplicitlySafeMainnetRequest(method: string, path: string): boolean {
     normalizedPath === "/healthz" ||
     normalizedPath === "/network-status" ||
     normalizedPath === "/chains" ||
-    normalizedPath === "/attest" ||
-    // The hash route itself rejects mainnet requests because the source domain
-    // cannot be verified. Let it return that specific rejection rather than a
-    // generic readiness error.
-    normalizedPath.startsWith("/attest/hash/")
+    normalizedPath === "/attest"
   );
 }
 
@@ -130,20 +119,5 @@ export function mainnetChainsForResponse() {
     cctpVersion: chain.cctpVersion,
     minFinalityThreshold: chain.minFinalityThreshold,
     isArc: chain.isArc,
-  }));
-}
-
-export function testnetChainsForResponse() {
-  return ALL_CHAINS.map((chain) => ({
-    id: chain.id,
-    name: chain.name,
-    shortName: chain.shortName,
-    cctpDomain: chain.cctpDomain,
-    usdcAddress: chain.usdcAddress,
-    tokenMessenger: chain.tokenMessenger,
-    messageTransmitter: chain.messageTransmitter,
-    explorerUrl: chain.explorerUrl,
-    rpcUrl: chain.rpcUrl,
-    minFinalityThreshold: chain.minFinalityThreshold,
   }));
 }

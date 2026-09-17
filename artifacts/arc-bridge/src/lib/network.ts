@@ -1,38 +1,33 @@
 import {
   MAINNET_RELEASE,
-  parseNetworkEnvironment,
   type MainnetFeature,
-  type NetworkEnvironment,
 } from "@workspace/arc-relay-sdk/mainnet";
 
 /**
  * The default is deliberately mainnet preparation. Testnet is available only
  * through an explicit build-time environment, never through a UI control.
  */
-export const NETWORK_ENV: NetworkEnvironment = parseNetworkEnvironment(
-  import.meta.env.VITE_NETWORK_ENV
-);
-export const IS_MAINNET = NETWORK_ENV === "mainnet";
+/** Mainnet is hard-coded; there is deliberately no testnet escape hatch. */
+export const NETWORK_ENV = "mainnet" as const;
+export const IS_MAINNET = true;
 
 export const MAINNET_NOT_LIVE_REASON =
-  "Mainnet launch is pending. No wallet request, approval, burn, relay, or payout is available.";
+  "Only the standard Arc Mainnet ↔ Base Mainnet CCTP V2 bridge is available.";
 
 export function assertFeatureAvailable(feature: MainnetFeature): void {
-  if (!IS_MAINNET) return;
   const capability = MAINNET_RELEASE.features[feature];
   if (!capability.enabled) throw new Error(capability.reason);
 }
 
 export interface NetworkStatus {
-  environment: NetworkEnvironment;
+  environment: "mainnet";
   configurationValid: boolean;
   mainnet: typeof MAINNET_RELEASE;
   activeChains: Array<{ id: number }>;
 }
 
-/** Check that the API is serving the same explicitly selected environment. */
+/** Check that the API is serving the mainnet-only configuration. */
 export async function assertBackendEnvironment(): Promise<void> {
-  if (!IS_MAINNET) return;
   const response = await fetch("/api/network-status", { signal: AbortSignal.timeout(8_000) });
   if (!response.ok) throw new Error("Network status is unavailable; mainnet actions remain disabled.");
   const status = await response.json() as NetworkStatus;

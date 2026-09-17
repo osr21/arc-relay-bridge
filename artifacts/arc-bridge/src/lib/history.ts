@@ -1,4 +1,3 @@
-import { NETWORK_ENV } from "./network";
 
 /**
  * Bridge history — persists the last MAX_ENTRIES completed bridge transfers
@@ -15,8 +14,7 @@ export interface BridgeHistoryEntry {
   completedAt: number;
 }
 
-const HISTORY_KEY = `arc_bridge_history_v1_${NETWORK_ENV}`;
-const LEGACY_TESTNET_HISTORY_KEY = "arc_bridge_history_v1";
+const HISTORY_KEY = "arc_bridge_history_v2_mainnet";
 const MAX_ENTRIES = 10;
 
 export function saveBridgeHistory(entry: Omit<BridgeHistoryEntry, "id">): void {
@@ -36,8 +34,7 @@ export function saveBridgeHistory(entry: Omit<BridgeHistoryEntry, "id">): void {
 export function loadBridgeHistory(): BridgeHistoryEntry[] {
   try {
     // Preserve existing users' legacy history only in the explicit testnet app.
-    const raw = localStorage.getItem(HISTORY_KEY) ??
-      (NETWORK_ENV === "testnet" ? localStorage.getItem(LEGACY_TESTNET_HISTORY_KEY) : null);
+    const raw = localStorage.getItem(HISTORY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown[];
     if (!Array.isArray(parsed)) return [];

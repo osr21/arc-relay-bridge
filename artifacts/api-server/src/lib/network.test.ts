@@ -31,17 +31,13 @@ async function invokeGate(
   });
 }
 
-test("network profile defaults malformed and missing values to fail-closed mainnet", () => {
+test("network profile is permanently mainnet-only", () => {
   assert.deepEqual(getNetworkProfile(undefined), {
     environment: "mainnet",
     invalidEnvironment: false,
   });
   assert.deepEqual(getNetworkProfile("not-a-network"), {
     environment: "mainnet",
-    invalidEnvironment: true,
-  });
-  assert.deepEqual(getNetworkProfile("testnet"), {
-    environment: "testnet",
     invalidEnvironment: false,
   });
 });
@@ -105,20 +101,6 @@ test("mainnet gate default-denies unknown paths and blocked POSTs before body pa
     assert.equal((await invokeGate("/NeTwOrK-StAtUs/")).next, true);
     assert.equal((await invokeGate("/HeAlThZ/")).next, true);
     assert.equal((await invokeGate("/AtTeSt/")).next, true);
-  } finally {
-    if (previous === undefined) delete process.env["ARC_NETWORK_ENV"];
-    else process.env["ARC_NETWORK_ENV"] = previous;
-  }
-});
-
-test("testnet profile leaves existing route handlers available", async () => {
-  const previous = process.env["ARC_NETWORK_ENV"];
-  process.env["ARC_NETWORK_ENV"] = "testnet";
-
-  try {
-    const result = await invokeGate("/relay");
-    assert.equal(result.status, 200);
-    assert.equal(result.next, true);
   } finally {
     if (previous === undefined) delete process.env["ARC_NETWORK_ENV"];
     else process.env["ARC_NETWORK_ENV"] = previous;

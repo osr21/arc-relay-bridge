@@ -3,11 +3,9 @@
  * the testnet deployment manifests, even when Circle uses the same domain IDs.
  * Official sources are recorded in docs/mainnet-preflight.md.
  */
-export type NetworkEnvironment = "mainnet" | "testnet";
 export type MainnetFeature = "bridge" | "relay" | "gasless" | "refuel" | "yield";
 
 export const MAINNET_IRIS_API = "https://iris-api.circle.com";
-export const TESTNET_IRIS_API = "https://iris-api-sandbox.circle.com";
 export const MAINNET_CCTP = {
   tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
   messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
@@ -57,10 +55,10 @@ export const MAINNET_CHAINS = {
  */
 export const MAINNET_RELEASE = {
   environment: "mainnet" as const,
-  stage: "preparing" as const,
-  live: false,
+  stage: "live" as const,
+  live: true,
   features: {
-    bridge: { enabled: false, reason: "Mainnet bridge activation is pending integration validation and launch approval." },
+    bridge: { enabled: true, reason: "Standard CCTP V2 Arc ↔ Base bridge is live." },
     relay: { enabled: false, reason: "The authenticated-payout relay contract must be reviewed, deployed and verified." },
     gasless: { enabled: false, reason: "Mainnet bundler support, paymaster review and sponsorship funding are pending." },
     refuel: { enabled: false, reason: "Mainnet payout verification, durable payment processing and liquidity are pending." },
@@ -75,10 +73,4 @@ export function isMainnetChainId(chainId: number): boolean {
 export function assertMainnetFeatureEnabled(feature: MainnetFeature): void {
   const capability = MAINNET_RELEASE.features[feature];
   if (!capability.enabled) throw new Error(capability.reason);
-}
-
-export function parseNetworkEnvironment(value: unknown): NetworkEnvironment {
-  if (value === undefined || value === null || value === "" || value === "mainnet") return "mainnet";
-  if (value === "testnet") return "testnet";
-  throw new Error("Network environment must be mainnet or testnet.");
 }
