@@ -7,6 +7,7 @@ import {
 } from "./chains";
 import { formatUsdc } from "./config";
 import { assertBackendEnvironment, assertFeatureAvailable } from "./network";
+import { attachIntent, clearRejectedIntent, createIntent } from "./session";
 
 export type BridgeStep =
   | "idle"
@@ -44,6 +45,7 @@ export interface BridgeStatus {
   sourceLogIndex?: number;
   error?: string;
   failedAtStep?: ActiveStep;
+  intentId?: string;
 }
 
 declare global {
@@ -429,23 +431,36 @@ function validateAmount(amount: string): bigint {
  * Queries usedNonces(attestedMessage.nonce) on MessageTransmitterV2.
  * Safe default is false (don't assume minted if the check itself fails).
  */
-async function checkNonceUsed(
+export async function checkNonceUsed(
   messageBytes: string,
   destChain: ChainConfig,
-  signer: ethers.Signer
+  _signer: ethers.Signer,
 ): Promise<boolean> {
-  try {
-    const nonce = decodeCctpMessage(messageBytes).nonce;
-    const mt = new ethers.Contract(
-      destChain.messageTransmitter,
-      MESSAGE_TRANSMITTER_ABI,
-      signer
-    );
-    const result: bigint = await mt.usedNonces(nonce);
-    return result !== 0n;
-  } catch {
-    return false;
+  const nonce = decodeCctpMessage(messageBytes).nonce;
+  const results: boolean[] = [];
+  for (const url of [destChain.rpcUrl, ...destChain.rpcFallbacks]) {
+    try {
+      const provider = new ethers.JsonRpcProvider(url);
+      const mt = new ethers.Contract(destChain.messageTransmitter, MESSAGE_TRANSMITTER_ABI, provider);
+      results.push((await mt.usedNonces(nonce)) !== 0n);
+    } catch {
+      throw new Error("Unable to verify destination replay state across the configured RPCs; recovery state was retained.");
+    }
   }
+  const used = resolveNonceResults(results);
+  if (used && results.length < 2) {
+    throw new Error(
+      "Only one destination RPC is configured, so an existing mint cannot be verified independently; recovery state was retained."
+    );
+  }
+  return used;
+}
+
+export function resolveNonceResults(results: readonly boolean[]): boolean {
+  if (results.length === 0 || results.some((value) => value !== results[0])) {
+    throw new Error("Destination RPCs disagree about whether this transfer was minted; recovery state was retained.");
+  }
+  return results[0];
 }
 
 // ── MessageSent parsing ───────────────────────────────────────────────────────
@@ -738,7 +753,7 @@ async function burnWithManualFee(
   signer: ethers.Signer,
   signerAddress: string,
   onStatusChange: (status: BridgeStatus) => void
-): Promise<{ burnTxHash: string; feeTxHash?: string; messageBytes?: string; sourceLogIndex?: number }> {
+): Promise<{ burnTxHash: string; feeTxHash?: string; messageBytes?: string; sourceLogIndex?: number; intentId: string }> {
   const mintRecipient32 = addressToBytes32(mintRecipient);
   const usdc            = new ethers.Contract(fromChain.usdcAddress, USDC_ABI, signer);
 
@@ -773,7 +788,12 @@ async function burnWithManualFee(
   };
 
   const allowance: bigint = await usdc.allowance(signerAddress, fromChain.tokenMessenger);
-  if (allowance < grossAmountInUnits) {
+  if (allowance !== grossAmountInUnits) {
+    if (allowance > 0n) {
+      const revokeTx = await usdc.approve(fromChain.tokenMessenger, 0n, approveOverrides);
+      onStatusChange({ step: "approving", message: "Revoking excess legacy allowance...", txHash: revokeTx.hash });
+      await waitWithRetry(revokeTx, fromChain);
+    }
     const approveTx = await usdc.approve(fromChain.tokenMessenger, grossAmountInUnits, approveOverrides);
     onStatusChange({
       step: "approving",
@@ -848,26 +868,48 @@ async function burnWithManualFee(
   // ── Step 2: depositForBurn ─────────────────────────────────────────────
   onStatusChange({ step: "burning", message: "Initiating cross-chain transfer..." });
 
+  // This is the last action before eth_sendTransaction. Persisting earlier
+  // would incorrectly classify an approval rejection as an ambiguous burn.
+  const intent = createIntent({
+    fromChainId: fromChain.id,
+    toChainId: toChain.id,
+    amount: ethers.formatUnits(grossAmountInUnits, 6),
+    amountUnits: grossAmountInUnits.toString(),
+    recipient: mintRecipient,
+  });
+
   // CCTP V2 (Arc Testnet) requires three extra parameters:
   //   destinationCaller = bytes32(0) → anyone may relay
   //   maxFee            = 0          → no premium for fast finality
   //   minFinalityThreshold           → per-chain setting
-  const burnTx = await tokenMessenger.depositForBurn(
-         grossAmountInUnits,
-        toChain.cctpDomain,
-        mintRecipient32,
-        fromChain.usdcAddress,
-        ethers.ZeroHash,     // destinationCaller = 0 (anyone)
-        0n,                  // maxFee = 0
-        finalityThreshold,
-        burnOverrides
-      );
+  let burnTx: ethers.TransactionResponse;
+  try {
+    burnTx = await tokenMessenger.depositForBurn(
+      grossAmountInUnits,
+      toChain.cctpDomain,
+      mintRecipient32,
+      fromChain.usdcAddress,
+      ethers.ZeroHash,     // destinationCaller = 0 (anyone)
+      0n,                  // maxFee = 0
+      finalityThreshold,
+      burnOverrides
+    );
+  } catch (error) {
+    if ((error as { code?: string })?.code === "ACTION_REJECTED") {
+      clearRejectedIntent(intent.intentId);
+    }
+    throw error;
+  }
 
   onStatusChange({
     step: "burning",
     message: "Burn transaction submitted, waiting for confirmation...",
     burnTxHash: burnTx.hash,
+    intentId: intent.intentId,
   });
+  // The status callback synchronously persists the hash-keyed session. Only
+  // then remove the ambiguous pre-submission intent.
+  attachIntent(intent.intentId, burnTx.hash);
 
   const burnReceipt = await waitWithRetry(burnTx, fromChain);
   if (!burnReceipt) {
@@ -877,7 +919,12 @@ async function burnWithManualFee(
   const sourceCandidate = selectSourceMessage(
     burnReceipt, fromChain, toChain, mintRecipient, ethers.formatUnits(grossAmountInUnits, 6)
   );
-  return { burnTxHash: burnReceipt.hash, messageBytes: sourceCandidate.message, sourceLogIndex: sourceCandidate.logIndex };
+  return {
+    burnTxHash: burnReceipt.hash,
+    messageBytes: sourceCandidate.message,
+    sourceLogIndex: sourceCandidate.logIndex,
+    intentId: intent.intentId,
+  };
 }
 
 // ── Main entry point ────────────────────────────────────────────────────────
@@ -992,7 +1039,7 @@ export async function executeBridge(
 
   const result = await burnWithManualFee(
     fromChain, toChain, grossAmountInUnits, mintRecipientForBurn,
-    signer, signerAddress, onStatusChange
+    signer, signerAddress, onStatusChange,
   );
   const burnTxHash   = result.burnTxHash;
   const feeTxHash    = result.feeTxHash;
@@ -1219,7 +1266,7 @@ export async function resumeBridge(
   const destSigner = await getSignerOnChain(toChain.id);
 
   // Nonce replay check — may have already been minted
-  const alreadyMinted = await checkNonceUsed(attestationResult.message, toChain, destSigner);
+   const alreadyMinted = await checkNonceUsed(attestationResult.message, toChain, destSigner);
   if (alreadyMinted) {
     onStatusChange({
       step: "done",

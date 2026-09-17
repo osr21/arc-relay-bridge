@@ -62,7 +62,7 @@ catalog:
   tailwind-merge: ^3.3.1
   tailwindcss: ^4.1.14
   tsx: ^4.21.0
-  vite: ^7.3.2
+  vite: ^7.3.5
   wouter: ^3.3.5
   zod: ^3.25.76
 
@@ -76,12 +76,25 @@ onlyBuiltDependencies:
 
 overrides:
   # ── Security patches (force vulnerable transitive deps to safe versions) ──
-  # qs <6.15.2: CVE-2026-8723 — DoS via stringify crash on null/undefined in comma arrays
-  qs: ">=6.15.2"
+  # qs security floor for parser and stringify denial-of-service fixes.
+  qs: ">=6.16.0"
   # tmp <0.2.4: CVE-2025-54798 — path traversal via symlink dir parameter
   tmp: ">=0.2.4"
-  # ws <8.20.1: GHSA-58qx-3vcg-4xpx — uninitialized memory disclosure in HTTP upgrade headers
-  ws: ">=8.20.1"
+  # ws <8.21.0: denial of service in server-side upgrade handling
+  ws: ">=8.21.0"
+  # Security floors for transitive build/code-generation dependencies.
+  brace-expansion: ">=5.0.9"
+  body-parser: ">=2.3.0"
+  browserslist: ">=4.28.7"
+  "@babel/core": ">=7.29.6"
+  fast-uri: ">=3.1.6"
+  fflate: ">=0.6.11"
+  ip-address: ">=10.3.1"
+  js-yaml: ">=4.3.2"
+  linkify-it: ">=5.0.2"
+  markdown-it: ">=14.2.0"
+  nanoid: ">=3.3.18"
+  postcss: ">=8.5.18"
 
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
@@ -165,4 +178,4 @@ overrides:
   "@expo/ngrok-bin>@expo/ngrok-bin-win32-x64": "-"
   # drizzle-kit uses esbuild internally on an older version that's vulnerable, this overrides it
   "@esbuild-kit/esm-loader": "npm:tsx@^4.21.0"
-  esbuild: "0.27.3"
+  esbuild: "0.28.1"

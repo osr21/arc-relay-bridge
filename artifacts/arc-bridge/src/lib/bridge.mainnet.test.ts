@@ -11,8 +11,18 @@ import {
   hasBaseMintGasReserve,
   isMatchingAttestedMessage,
   selectUniqueAttestedMessage,
+  resolveNonceResults,
   validateCctpMessage,
 } from "./bridge";
+import {
+  attachIntent,
+  acknowledgeAndClearIntent,
+  clearSession,
+  createIntent,
+  loadIntents,
+  loadSession,
+  saveSession,
+} from "./session";
 
 const source = CHAINS.ARC_MAINNET;
 const destination = CHAINS.BASE_MAINNET;
@@ -159,4 +169,50 @@ test("explains wallet RPC failures without claiming a submitted burn is absent",
   ));
   assert.match(message, /may already be submitted/);
   assert.doesNotMatch(message, /No bridge burn was submitted/);
+});
+
+test("rejects disagreement in independent destination nonce checks", () => {
+  assert.equal(resolveNonceResults([false, false]), false);
+  assert.equal(resolveNonceResults([true, true]), true);
+  assert.throws(() => resolveNonceResults([false, true]), /disagreeing|disagree/);
+});
+
+test("migrates the legacy singleton and keeps unresolved intents append-only", () => {
+  const values = new Map<string, string>();
+  (globalThis as unknown as { localStorage: Storage }).localStorage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+    removeItem: (key: string) => { values.delete(key); },
+    clear: () => values.clear(),
+    key: () => null,
+    length: 0,
+  };
+  const burnHash = `0x${"ab".repeat(32)}`;
+  values.set("arc_bridge_session_v2_mainnet", JSON.stringify({
+    burnTxHash: burnHash, fromChainId: 5042, toChainId: 8453,
+    amount: "1.25", amountUnits: "1250000",
+    recipient, savedAt: Date.now(),
+  }));
+  assert.equal(loadSession()?.burnTxHash, burnHash);
+  const first = createIntent({
+    fromChainId: 5042, toChainId: 8453, amount: "2", amountUnits: "2000000", recipient,
+  });
+  const second = createIntent({
+    fromChainId: 8453, toChainId: 5042, amount: "3", amountUnits: "3000000", recipient,
+  });
+  assert.equal(loadIntents().length, 2);
+  attachIntent(first.intentId, burnHash);
+  saveSession({
+    burnTxHash: `0x${"cd".repeat(32)}`, fromChainId: 8453, toChainId: 5042,
+    amount: "3", amountUnits: "3000000", recipient, savedAt: Date.now(),
+    intentId: second.intentId,
+  });
+  assert.equal(loadSession()?.burnTxHash, burnHash);
+  assert.equal(loadIntents().length, 1);
+  acknowledgeAndClearIntent(second.intentId, "wrong acknowledgement");
+  assert.equal(loadIntents().length, 1);
+  acknowledgeAndClearIntent(second.intentId, "I understand this transfer may already have been submitted");
+  assert.equal(loadIntents().length, 0);
+  clearSession(burnHash);
+  assert.equal(loadSession()?.burnTxHash, `0x${"cd".repeat(32)}`);
 });

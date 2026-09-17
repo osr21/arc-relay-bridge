@@ -15,7 +15,7 @@ import {
   GAS_RELAY_FEE_UNITS,
 } from "@/lib/bridge";
 import { formatUsdc } from "@/lib/config";
-import { BridgeSession, saveSession, loadSession, clearSession } from "@/lib/session";
+import { BridgeSession, saveSession, loadSession, loadIntents, hasUnresolvedActivity, clearSession, acknowledgeAndClearIntent, subscribeSessionStore, tryAcquireTabLease, releaseTabLease } from "@/lib/session";
 import { BridgeHistoryEntry, saveBridgeHistory, loadBridgeHistory } from "@/lib/history";
 import { WalletButton } from "@/components/WalletButton";
 import { ChainSelector } from "@/components/ChainSelector";
@@ -58,6 +58,8 @@ export default function BridgePage() {
     message: "",
   });
   const [resumeSession, setResumeSession] = useState<BridgeSession | null>(null);
+  const [recoveryLocked, setRecoveryLocked] = useState(() => hasUnresolvedActivity());
+  const [pendingIntent, setPendingIntent] = useState(() => loadIntents()[0] ?? null);
 
   const currentStepRef     = useRef<ActiveStep | null>(null);
   const lastBurnTxRef      = useRef<string | undefined>(undefined);
@@ -117,8 +119,14 @@ export default function BridgePage() {
       const from = getChainById(session.fromChainId);
       const to   = getChainById(session.toChainId);
       if (from && to) setResumeSession(session);
-      else clearSession();
     }
+    const refreshRecovery = () => {
+      setRecoveryLocked(hasUnresolvedActivity());
+      setPendingIntent(loadIntents()[0] ?? null);
+      const current = loadSession();
+      setResumeSession(current);
+    };
+    return subscribeSessionStore(refreshRecovery);
   }, []);
 
   useEffect(() => {
@@ -208,7 +216,16 @@ export default function BridgePage() {
     const effectiveRecipient = useCustomRecipient ? recipient : walletAddress;
     const parsedAmount = parseFloat(amount);
     if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) return;
-
+    const lease = tryAcquireTabLease();
+    if (!lease) {
+      setBridgeStatus({ step: "error", message: "Another tab is already submitting or reconciling a transfer. Do not start another burn." });
+      return;
+    }
+    if (hasUnresolvedActivity()) {
+      releaseTabLease(lease);
+      setBridgeStatus({ step: "error", message: "An unresolved transfer exists. Resume or reconcile it before starting another burn." });
+      return;
+    }
     currentStepRef.current = null;
     lastBurnTxRef.current  = undefined;
     lastFeeTxRef.current   = undefined;
@@ -244,13 +261,14 @@ export default function BridgePage() {
           amountUnits,
           recipient:    effectiveRecipient,
           savedAt:      Date.now(),
+          intentId:     status.intentId,
         });
       }
     };
 
     try {
       await executeBridge(fromChain, toChain, amount, effectiveRecipient, trackStatus);
-      clearSession();
+      clearSession(lastBurnTxRef.current);
       if (lastBurnTxRef.current) {
         saveBridgeHistory({
           fromChainId: fromChain.id,
@@ -274,6 +292,8 @@ export default function BridgePage() {
         burnTxHash:   lastBurnTxRef.current,
         mintTxHash:   lastMintTxRef.current,
       });
+    } finally {
+      releaseTabLease(lease);
     }
   }
 
@@ -282,7 +302,7 @@ export default function BridgePage() {
     if (!activeSession || !walletAddress) return;
     const from = getChainById(activeSession.fromChainId);
     const to   = getChainById(activeSession.toChainId);
-    if (!from || !to) { clearSession(); setResumeSession(null); return; }
+     if (!from || !to) { setBridgeStatus({ step: "error", message: "Saved recovery state needs support review." }); return; }
 
     setFromChain(from);
     setToChain(to);
@@ -311,7 +331,7 @@ export default function BridgePage() {
           activeSession.sourceLogIndex,
           trackResumeStatus,
         );
-      clearSession();
+       clearSession(lastBurnTxRef.current);
       if (lastBurnTxRef.current) {
         saveBridgeHistory({
           fromChainId: from.id,
@@ -344,12 +364,8 @@ export default function BridgePage() {
     lastBurnTxRef.current  = undefined;
     lastFeeTxRef.current   = undefined;
     lastMintTxRef.current  = undefined;
-    clearSession();
-  }
-
-  function handleDismissResume() {
-    clearSession();
-    setResumeSession(null);
+    // Reset only the visible form. Unresolved recovery state is never deleted
+    // by a reset action; the user must resume or explicitly acknowledge risk.
   }
 
   const isProcessing =
@@ -403,6 +419,7 @@ export default function BridgePage() {
     !!walletAddress &&
     amountIsValid &&
     !isProcessing &&
+     !recoveryLocked &&
     !wrongNetwork &&
     !sameChain &&
     !insufficientBalance &&
@@ -472,11 +489,30 @@ export default function BridgePage() {
             <div className="p-6 space-y-4">
 
               {/* ── Resume interrupted session banner ── */}
-              {resumeSession && bridgeStatus.step === "idle" && (() => {
-                const from = getChainById(resumeSession.fromChainId);
-                const to   = getChainById(resumeSession.toChainId);
+              {(resumeSession || pendingIntent) && bridgeStatus.step === "idle" && (() => {
+                if (!resumeSession && pendingIntent) {
+                  return (
+                    <div className="px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl">
+                      <p className="text-red-300 text-xs font-semibold">Transfer submission needs reconciliation</p>
+                      <p className="text-red-200/80 text-[11px] mt-1 leading-relaxed">
+                        The wallet did not confirm whether a burn was submitted. Do not start another transfer.
+                        Check your wallet activity and source-chain nonce, then contact support with intent {pendingIntent.intentId}.
+                      </p>
+                      <button
+                        onClick={() => acknowledgeAndClearIntent(pendingIntent.intentId, "I understand this transfer may already have been submitted")}
+                        className="mt-2 text-[11px] text-red-200 underline hover:text-white"
+                      >
+                        I understand the risk and have verified no burn was submitted
+                      </button>
+                    </div>
+                  );
+                }
+                const session = resumeSession;
+                if (!session) return null;
+                const from = getChainById(session.fromChainId);
+                const to   = getChainById(session.toChainId);
                 if (!from || !to) return null;
-                const minsAgo = Math.round((Date.now() - resumeSession.savedAt) / 60000);
+                const minsAgo = Math.round((Date.now() - session.savedAt) / 60000);
                 return (
                   <div className="flex items-start justify-between gap-3 px-4 py-3 bg-[#4F9CF9]/10 border border-[#4F9CF9]/30 rounded-xl">
                     <div className="flex items-start gap-2 min-w-0">
@@ -484,7 +520,7 @@ export default function BridgePage() {
                       <div className="min-w-0">
                         <p className="text-[#7BB8FB] text-xs font-semibold">Interrupted transfer found</p>
                         <p className="text-slate-400 text-[11px] mt-0.5 leading-relaxed">
-                          {resumeSession.amount} USDC · {from.shortName} → {to.shortName}
+                          {session.amount} USDC · {from.shortName} → {to.shortName}
                           {minsAgo > 0 ? ` · ${minsAgo}m ago` : ""}
                         </p>
                       </div>
@@ -500,17 +536,16 @@ export default function BridgePage() {
                       ) : (
                         <span className="text-xs text-slate-500 py-1.5">Connect wallet to resume</span>
                       )}
-                      <button
-                        onClick={handleDismissResume}
-                        className="text-xs text-slate-500 hover:text-slate-300 px-2 py-1.5 transition-colors"
-                        title="Dismiss"
-                      >
-                        ✕
-                      </button>
                     </div>
                   </div>
                 );
               })()}
+
+              {recoveryLocked && !resumeSession && !pendingIntent && (
+                <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
+                  An unresolved transfer is being reconciled in another tab. This tab cannot start a new burn.
+                </p>
+              )}
 
               {/* Arc Testnet USDC rows notice — the native gas balance and the
                   ERC-20 token row added via wallet_watchAsset are the SAME funds

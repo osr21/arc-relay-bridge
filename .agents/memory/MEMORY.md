@@ -12,3 +12,4 @@
 - [CCTP V2 burn simulation](cctp-v2-burn-simulation.md) — Arc mainnet can return empty success data; use raw eth_call rather than ABI-decoded staticCall.
 - [Wallet RPC post-broadcast errors](wallet-rpc-post-broadcast-errors.md) — a 403 after returning a tx hash may mean receipt polling failed; recover by hash and never invite a duplicate burn.
 - [Arc GitHub contributions](arc-github-contributions.md) — Arc Node requires an approved/assigned issue before any pull request.
+- [Deployer wallet role separation](deployer-wallet-role-separation.md) — the historical deployer is heavily reused; do not treat it as a dedicated owner or provision it to production.
