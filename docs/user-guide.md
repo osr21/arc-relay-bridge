@@ -1,115 +1,84 @@
-# User Guide
+# Mainnet user guide
 
-## Prerequisites
+## Before transferring
 
-- [MetaMask](https://metamask.io) browser extension installed
-- Testnet USDC on the source chain (get it from [Circle's faucet](https://faucet.circle.com))
+You need:
 
-**Standard bridge (EOA):** you also need native gas tokens on the source chain:
-  - **ETH** on Ethereum Sepolia and Base Sepolia (use a Sepolia faucet)
-  - **AVAX** on Avalanche Fuji (use [faucet.avax.network](https://faucet.avax.network))
-  - **USDC** on Arc Testnet (Arc uses USDC as its native gas token — no ETH needed)
+- A browser wallet such as MetaMask
+- Native USDC on the source network
+- Source-network gas for approval and burn
+- Destination-network gas for mint
 
-**Gasless bridge (ERC-4337):** no native gas tokens required on Ethereum Sepolia, Base Sepolia, or Avalanche Fuji. See [Gasless bridge setup](#gasless-bridge-setup-erc-4337) below.
+Arc uses USDC for native gas. Base uses ETH for gas. The bridge checks the
+destination reserve before allowing the burn, but you should verify both
+balances yourself.
 
-## Step-by-step bridge
+This bridge moves real funds. Confirm that the selected networks are Arc Mainnet
+and Base Mainnet and review every wallet prompt.
 
-### 1. Connect your wallet
+## Transfer steps
 
-Click **Connect Wallet** in the top right. MetaMask will prompt you to connect — approve it.
+1. Connect the wallet that holds the source USDC.
+2. Select Arc or Base as the source; the other becomes the destination.
+3. Enter an amount and, if needed, a custom recipient.
+4. Review the route and destination gas check.
+5. Approve Circle's TokenMessenger to spend the required USDC.
+6. Confirm the CCTP burn transaction.
+7. Wait while Circle produces the production attestation.
+8. Switch to the destination network when prompted.
+9. Confirm the CCTP mint transaction.
 
-### 2. Select chains
+The enabled bridge charges no application fee. Wallet gas costs still apply.
 
-Choose your **source chain** (FROM) and **destination chain** (TO). You can click the ↕ swap button to quickly flip directions.
+## If an error appears after burn
 
-The app will show your USDC balance on each chain below the selectors.
+If the app displays a burn transaction hash, **do not start another transfer**.
+A wallet RPC can fail after it has already broadcast the transaction.
 
-### 3. Enter an amount
+1. Save the burn transaction hash.
+2. Reload the app and connect the same wallet.
+3. Choose **Resume submitted transfer**.
+4. Let the app retrieve the authoritative source receipt.
+5. Complete the destination mint when prompted.
 
-Type the amount of USDC to bridge. Click **MAX** to fill your full balance.
+Resume also checks whether the CCTP nonce was already consumed. This lets it
+recognize an existing mint instead of creating a duplicate destination action.
 
-A fee breakdown will appear below showing:
-- The 0.3% protocol fee deducted on the source chain
-- The net amount you will receive on the destination chain
+## Transaction stages
 
-### 4. Bridge
-
-Click **Bridge**. The app will walk you through up to 5 steps:
-
-| Step | What happens |
+| Stage | Meaning |
 |---|---|
-| **Approve** | MetaMask asks you to approve the CCTP contract to spend your USDC. If you've approved a sufficient amount before, this step is skipped. |
-| **Fee** | A small ERC-20 transfer sends the 0.3% protocol fee to the fee recipient. |
-| **Burn** | MetaMask asks you to confirm the cross-chain burn transaction. This destroys your USDC on the source chain and emits the cross-chain message. |
-| **Attest** | The app polls Circle's API every 5 seconds for a signed attestation. This typically takes 1–3 minutes. Do not close the tab. |
-| **Mint** | MetaMask will prompt you to switch to the destination chain, then asks you to confirm the mint transaction. Your USDC arrives. |
+| Approve | Authorizes Circle's TokenMessenger to spend the required source USDC |
+| Burn | Destroys source USDC and emits the CCTP cross-chain message |
+| Attest | Circle Iris verifies finality and signs the message |
+| Mint | Destination MessageTransmitter verifies the message and mints native USDC |
 
-### 5. After bridging
+Once a burn is confirmed, the operation completes through destination minting;
+the source burn is not reversed.
 
-Once complete, a success screen shows links to each transaction. You'll also see an **Add USDC to wallet** button — click it to add the destination chain's USDC token to your MetaMask so it appears in your balance.
+## Add USDC to the wallet
 
-## Adding USDC manually to MetaMask
+If destination USDC is not displayed automatically, use the app's **Add USDC to
+wallet** action or import the correct six-decimal token:
 
-If USDC doesn't appear automatically in MetaMask, add it manually:
+- Arc: `0x3600000000000000000000000000000000000000`
+- Base: `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`
 
-1. Open MetaMask and switch to the destination chain
-2. Click **Import tokens**
-3. Enter the USDC contract address for that chain (see [Technical Reference](./technical-reference.md))
-4. Symbol: `USDC`, Decimals: `6`
+## Disabled services
 
-## Getting testnet USDC
-
-Visit [faucet.circle.com](https://faucet.circle.com):
-
-1. Select the testnet chain
-2. Enter your wallet address
-3. Click **Send** — you'll receive test USDC in under a minute
-
-## Timing
-
-| Direction | Typical attestation time |
-|---|---|
-| Arc → any chain | 2–5 min |
-| Sepolia → Arc | 2–5 min |
-| Base Sepolia → any | 2–5 min |
-| Fuji → any | 2–5 min |
-
-Attestation times depend on Circle's Iris API and current testnet congestion. The app will wait up to 20 minutes before timing out. If it times out, your funds are safe — the burn is confirmed on-chain and you can complete the mint manually using [Circle's CCTP relayer](https://developers.circle.com/stablecoins/cctp-getting-started).
-
-## Gasless bridge setup (ERC-4337)
-
-If you don't have ETH (or AVAX) on the source chain, you can bridge using only USDC.
-
-> Only available when bridging **from** Ethereum Sepolia, Base Sepolia, or Avalanche Fuji. Arc Testnet already uses USDC for gas natively.
-
-### One-time setup
-
-1. Go to the **Paymaster** page (link in the top nav).
-2. Connect your wallet. Under **Gasless Bridge Setup**, you'll see your **SimpleAccount address** for each supported chain — this is your ERC-4337 smart account, derived from your MetaMask key.
-3. Send USDC to that SimpleAccount address (from Circle's faucet, another wallet, etc.).
-4. Enter an amount and click **Deposit (Sponsored)** — Pimlico pays the gas for the approve + deposit, so no ETH is needed even here.
-
-### Using the gasless bridge
-
-1. On the bridge page, select your source chain (Sepolia, Base Sepolia, or Fuji).
-2. Enable the **ERC-4337 gasless burn** toggle.
-3. Enter an amount and click **Bridge** — the burn is submitted as a UserOperation. No MetaMask gas prompt for ETH.
-4. Attestation and mint proceed identically to the standard flow.
-
-### Troubleshooting gasless
-
-| Problem | Solution |
-|---|---|
-| Toggle is greyed out | Source chain must be Sepolia, Base Sepolia, or Fuji — not Arc Testnet. |
-| "Insufficient Paymaster balance" | Your Paymaster USDC balance is too low. Go to the Paymaster page and deposit more. |
-| Sponsored deposit fails | Make sure your SimpleAccount has enough USDC to cover the deposit amount. |
+Relay, ERC-4337 gasless mode, refuel, and yield are not available in the
+mainnet application. There is no testnet switch.
 
 ## Troubleshooting
 
-| Problem | Solution |
+| Problem | Action |
 |---|---|
-| Balance shows 0 | Make sure MetaMask is unlocked and connected. The balance reads from the chain's RPC — try refreshing. |
-| Burn transaction fails | Ensure you have enough gas (native token) on the source chain, or enable ERC-4337 gasless burn if you only have USDC. |
-| Stuck on Attest for >15 min | This is unusual. Check the burn tx on the source chain explorer to confirm it was mined. If it was, wait a bit longer or try refreshing the page. |
-| MetaMask doesn't show USDC | Use the **Add USDC to wallet** button on the success screen, or add it manually (see above). |
-| Arc explorer links don't open | The Arc Testnet block explorer is currently unavailable. Use the copy button to copy your transaction hash and save it for your records. |
+| Balance is zero | Confirm the connected account and network, then refresh |
+| Approval or burn fails without a burn hash | Check source USDC and gas, then retry |
+| Error appears with a burn hash | Do not reburn; reload and resume the submitted transfer |
+| Attestation takes longer than expected | Check the burn receipt and continue waiting or resume later |
+| Mint cannot start | Add destination gas and resume |
+| USDC is not visible after mint | Import the destination USDC token or use the in-app action |
+
+For verified network and contract addresses, see the
+[Technical reference](technical-reference.md).

@@ -1,5 +1,9 @@
 # Paymaster
 
+> **Historical testnet documentation:** The paymaster and ERC-4337 gasless mode
+> are disabled in the Arc↔Base mainnet application. Addresses in this document
+> are not mainnet deployments and must not be used by the live bridge.
+
 The Paymaster contract enables gasless transactions on Arc Relay Bridge by letting users pay transaction fees in USDC instead of native gas tokens. It is compatible with [ERC-4337 v0.7](https://eips.ethereum.org/EIPS/eip-4337) and integrates with the canonical EntryPoint.
 
 ## Contract addresses (v3 — 2026-06-01)

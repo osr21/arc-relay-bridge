@@ -1,13 +1,19 @@
-# Contributing to Arc Relay Bridge
+# Contributing to Arc ↔ Base CCTP V2 Bridge
 
-Thanks for your interest in contributing! This is an open-source reference implementation of Circle's CCTP V2 for the Arc ecosystem.
+Contributions that improve the safety, reliability, accessibility, or
+documentation of the standard mainnet bridge are welcome.
 
-## What you can contribute
+## Mainnet safety boundary
 
-- **Bug reports** — open an issue with the chain, step (Approve/Burn/Attest/Mint), and error message
-- **Chain support** — add new CCTP V2 supported chains by extending `artifacts/arc-bridge/src/lib/chains.ts`
-- **Contract improvements** — Paymaster, GasRelayer, YieldVault, and FeeRouter live in `scripts/src/contracts/`
-- **UI improvements** — all pages are in `artifacts/arc-bridge/src/pages/`
+- The enabled product is only the standard Arc Mainnet ↔ Base Mainnet CCTP V2 bridge.
+- Do not add a testnet runtime switch.
+- Do not enable relay, gasless, refuel, or yield through configuration flags.
+- Do not copy addresses from testnet deployment manifests into mainnet code.
+- Never commit private keys, API keys, wallet seed phrases, or populated `.env` files.
+- Do not introduce application fees without an explicit product and security review.
+
+Changes that enable deferred capabilities require a separate design, threat
+model, independent review, test plan, deployment manifest, and operational plan.
 
 ## Setup
 
@@ -18,24 +24,52 @@ pnpm install
 pnpm --filter @workspace/arc-bridge run dev
 ```
 
-Get testnet USDC from [faucet.circle.com](https://faucet.circle.com). Arc Testnet, Sepolia, Base Sepolia, and Fuji are all supported.
+No secret is required to run or test the standard frontend bridge.
 
-## Adding a new chain
+## Required checks
 
-1. Add chain config to `artifacts/arc-bridge/src/lib/chains.ts` — include CCTP domain, RPC, USDC address, explorer URL, and `minFinalityThreshold`
-2. Deploy Paymaster/GasRelayer/FeeRouter/YieldVault: `pnpm --filter @workspace/scripts run deploy-all`
-3. Update deployed addresses in `artifacts/arc-bridge/src/lib/chains.ts`
-4. Test the full bridge flow in both directions
+```bash
+pnpm --filter @workspace/arc-bridge run typecheck
+pnpm --filter @workspace/scripts exec tsx --test \
+  ../artifacts/arc-bridge/src/lib/bridge.mainnet.test.ts
+pnpm --filter @workspace/arc-bridge run build
+```
 
-## Smart contract notes
+Never run deployment, funding, or live-transfer scripts as part of a pull
+request check. Mainnet canaries must be separately authorized and use a
+deliberately limited amount.
 
-- Compile with `evmVersion: "paris"` — Arc Testnet and Fuji reject PUSH0 (Shanghai opcode)
-- Keep `entryPoint` as `constant` not `immutable` — the 2-immutable (`0x60c0`) init pattern silently reverts on Arc/Base/Fuji
-- Do NOT use `nonReentrant` on `validatePaymasterUserOp` — violates ERC-7562 for unstaked paymasters (Pimlico rejects silently)
+## Good contributions
 
-## Resources
+- Receipt, attestation, replay, and session-recovery reliability
+- Wallet and RPC compatibility improvements
+- Mainnet CCTP message validation and adversarial tests
+- Accessibility and clear irreversible-action warnings
+- Documentation corrections backed by official sources
+- Additional Circle-supported mainnet routes, provided they fail closed and are
+  separately validated in both directions
 
-- [Arc Developer Docs](https://docs.arc.io)
-- [CCTP V2 Docs](https://developers.circle.com/stablecoins/cctp-getting-started)
-- [Circle App Kit](https://docs.arc.io/app-kit)
-- [Build on Arc Discord](https://discord.com/invite/buildonarc)
+## Bug reports
+
+Include:
+
+1. Source and destination networks
+2. Failed stage: Approve, Burn, Attest, or Mint
+3. Whether a transaction hash was displayed
+4. Public transaction hash, if safe to share
+5. Wallet and browser versions
+6. Exact error text with addresses and personal information redacted
+
+If a burn hash exists, do not repeat the transfer until its receipt and CCTP
+nonce have been reconciled.
+
+## Pull requests
+
+- Keep changes focused.
+- Add or update tests for changed bridge invariants.
+- Update documentation when behavior or supported networks change.
+- State whether the change can cause a second burn, incorrect recipient, wrong
+  domain, replay, or unexpected fee.
+- Do not claim a change is audited unless an independent audit report is linked.
+
+By contributing, you agree that your contribution is licensed under Apache-2.0.

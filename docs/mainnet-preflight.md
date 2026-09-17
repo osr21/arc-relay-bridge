@@ -1,4 +1,9 @@
-# Mainnet preflight (read-only)
+# Deferred-service mainnet preflight (read-only)
+
+> The standard Arc Mainnet ↔ Base Mainnet CCTP V2 bridge is live and validated.
+> This older diagnostic remains for evaluating the separately disabled relay,
+> gasless, refuel, and contract-deployment work. It is not the readiness signal
+> for the standard bridge. See [Mainnet validation](mainnet-validation.md).
 
 Run the preflight from the repository root with an explicit public address:
 
@@ -27,8 +32,9 @@ basis points. Only GasRelayerV2, Paymaster and FeeRouter are estimated;
 YieldVault is excluded because mainnet yield is disabled. An estimate failure is reported as a
 failure; no gas number is inferred.
 
-The report always contains `launchReady: false`. It is a diagnostic snapshot,
-not an audit or a deployment approval. Gas cost is shown as
+The historical report contains `launchReady: false` for the broader product
+that included deferred services. It is a diagnostic snapshot, not an audit or
+a deployment approval. Gas cost is shown as
 `gasEstimate × gasPrice` for execution only. In particular, Base estimates
 exclude L1/security/staking/liquidity costs. A successful estimate does not
 establish contract safety.
@@ -42,12 +48,11 @@ by this command.
 
 ## Release scope and outstanding decisions
 
-The requested release is the Arc Mainnet ↔ Base Mainnet app, including
-relay, gasless transactions and refuel. Yield is disabled by product decision
-until a real strategy is selected. No mainnet release has been
-activated and no transactions were signed by this preflight.
+The standard Arc Mainnet ↔ Base Mainnet bridge has since been activated and
+validated with a real round trip. Relay, gasless transactions, refuel, and
+yield remain disabled. No transactions are signed by this preflight.
 
-Before a release:
+Before enabling any deferred service:
 
 1. Complete integration and review of the new relay payout recipient and accepted fee binding to authenticated transfer
    intent. A caller-supplied `recipient` is not authenticated simply because
@@ -65,9 +70,9 @@ Before a release:
    each mainnet; code existing at an EntryPoint address is not a working AA
    integration. Pimlico's supported-chains page checked on 2026-09-17 lists
    Base Mainnet and Arc Testnet; Arc Mainnet support remains unconfirmed.
-5. Replace testnet routes, sandbox Iris requests, addresses, deployment
-   manifests, fee policies and history namespaces with environment-separated
-   mainnet configuration. Keep incomplete features inaccessible on mainnet.
+5. Keep testnet routes, sandbox Iris requests, and historical deployment
+   manifests isolated from the mainnet runtime. Keep incomplete features
+   inaccessible on mainnet.
 6. Agree on owner/fee treasury, operational liquidity, sponsorship limits and
    deployment budget. Obtain independent contract/integration review, test
    recovery paths, and complete a small, explicitly authorized mainnet canary

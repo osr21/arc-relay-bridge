@@ -1,113 +1,126 @@
-# Arc Relay Bridge
+# Arc ↔ Base CCTP V2 Bridge
 
-**A production-grade cross-chain USDC bridge built on Circle's CCTP V2, targeting Arc Testnet.**
+An open-source, non-custodial reference implementation for transferring native
+USDC between **Arc Mainnet** and **Base Mainnet** with Circle CCTP V2.
 
-Move native USDC between Arc, Ethereum Sepolia, Base Sepolia, and Avalanche Fuji — no wrapped tokens, no liquidity pools, no ETH needed for gas. Built as a sample application for the [Arc ecosystem](https://docs.arc.io).
+The standard bridge is live and mainnet-only. Relay, gasless, refuel, and yield
+features are intentionally disabled until their separate security and operational
+requirements are complete.
 
----
+> **Mainnet software:** Transactions move real USDC and require source-chain gas
+> plus destination-chain gas for minting. This project has not received an
+> independent security audit. Verify all addresses against Circle and Arc's
+> official documentation before using or modifying it.
 
-## What it does
+## Live scope
 
-| Feature | Description |
+| Capability | Status |
 |---|---|
-| **Cross-Chain Bridge** | Burn USDC on any chain, natively mint on the destination. Pure CCTP V2 — 1:1, no slippage. |
-| **Gas Relay** | Enable relay mode to bridge without holding destination-chain gas. GasRelayer covers the mint fee from the transferred amount. |
-| **Gasless Mode** | ERC-4337 smart account bridge — pay gas in USDC, not ETH. |
-| **Yield Vaults** | Deposit USDC into on-chain yield vaults. Arc Testnet: 18.5% APY. |
-| **USDC Paymaster** | The first deployed USDC-denominated ERC-4337 v0.7 paymaster on Arc Testnet. Pre-fund gas for smart-account ops. |
-| **Gas Refuel** | Spend Arc USDC to receive native ETH or AVAX on other chains. |
-| **Portfolio View** | See your USDC across all 4 chains in one unified view. One-click "Bridge to Arc" from any chain. |
+| Standard Arc ↔ Base CCTP V2 bridge | Enabled |
+| Resumable burn, attestation, and mint | Enabled |
+| Relay | Disabled pending reviewed deployment and durable payout processing |
+| ERC-4337 gasless mode | Disabled pending provider support and paymaster review |
+| Gas refuel | Disabled pending payout verification and funded liquidity |
+| Yield | Disabled until a real strategy is selected |
+| Testnet runtime | Removed |
 
----
+No application fee is charged by the enabled bridge.
 
-## Why this app matters for Arc
+## Supported networks
 
-Arc is Circle's own L1 with USDC as its native gas token. For the ecosystem to grow, users and developers need:
+| Network | Chain ID | CCTP domain | Native USDC |
+|---|---:|---:|---|
+| Arc Mainnet | `5042` | `26` | `0x3600000000000000000000000000000000000000` |
+| Base Mainnet | `8453` | `6` | `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` |
 
-1. **A bridge** — Move USDC from established chains onto Arc. This is that bridge.
-2. **Gas bootstrapping** — New Arc users can't pay for the CCTP mint without first having Arc USDC. The GasRelayer solves this chicken-and-egg problem.
-3. **An ERC-4337 reference** — Arc's AA docs list providers but have no reference USDC paymaster. This app's Paymaster is the first one deployed on Arc Testnet.
-4. **A CCTP V2 reference** — The full 7-param `depositForBurn` flow, per-chain `minFinalityThreshold`, and Iris attestation polling are all demonstrated in `src/lib/bridge.ts`.
+Circle CCTP V2 mainnet contracts used on both networks:
 
-This app is a **standalone UI complement** to Circle's [App Kit SDK](https://www.npmjs.com/package/@circle-fin/app-kit) — App Kit for developers embedding bridging in their own apps, Arc Relay Bridge for users arriving directly. See `/developers` for side-by-side code comparisons.
-
----
-
-## Pages
-
-| Route | Description |
-|---|---|
-| `/` | Cross-chain USDC bridge (CCTP V2, Gas Relay, Gasless modes) |
-| `/portfolio` | Unified USDC balance view across all 4 chains |
-| `/yield` | USDC yield vaults — compare and deposit across chains |
-| `/paymaster` | ERC-4337 USDC Paymaster — deposit and manage gas balance |
-| `/refuel` | Spend Arc USDC to receive native gas on other chains |
-| `/ecosystem` | About this app — Arc ecosystem positioning and feature overview |
-| `/developers` | Embed in your app — Circle App Kit + raw CCTP code snippets |
-
----
-
-## Supported chains (Testnet)
-
-| Chain | CCTP Domain | Chain ID | RPC |
-|---|---|---|---|
-| Arc Testnet | 26 | 5042002 | `https://rpc.testnet.arc.network` |
-| Ethereum Sepolia | 0 | 11155111 | `https://ethereum-sepolia-rpc.publicnode.com` |
-| Base Sepolia | 6 | 84532 | `https://sepolia.base.org` |
-| Avalanche Fuji | 1 | 43113 | `https://api.avax-test.network/ext/bc/C/rpc` |
-
----
-
-## Deployed contracts (v6-hardened, 2026-06-16)
-
-### CCTP V2 (same on all chains)
 | Contract | Address |
 |---|---|
-| TokenMessenger | `0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA` |
-| MessageTransmitter | `0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275` |
+| TokenMessenger | `0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d` |
+| MessageTransmitter | `0x81D40F21F12A8F0E3252Bccb954D722d4c464B64` |
 
-### USDC Paymaster (ERC-4337 v0.7)
-| Chain | Address |
+Production attestations use `https://iris-api.circle.com`.
+
+## Transfer lifecycle
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Source as Source TokenMessenger
+    participant Iris as Circle Iris
+    participant Destination as Destination MessageTransmitter
+
+    User->>Source: approve USDC
+    User->>Source: depositForBurn (CCTP V2)
+    Source-->>User: burn transaction receipt + MessageSent
+    User->>Iris: poll production attestation API
+    Iris-->>User: message + attestation
+    User->>Destination: receiveMessage
+    Destination-->>User: native USDC minted
+```
+
+The app persists an in-progress session as soon as a burn hash exists. If the
+wallet RPC fails after broadcasting, the app checks the authoritative source
+RPC and resumes that transfer instead of inviting a duplicate burn.
+
+## Mainnet verification
+
+A real `0.10 USDC` Arc → Base → Arc canary completed successfully:
+
+| Stage | Transaction |
 |---|---|
-| Arc Testnet | `0xEE39e1690F1bE07e8a68813f57cE3142197CECf6` |
-| Ethereum Sepolia | `0xe7ED22eF9Af9CAd98B048979dbd726e89dd0D417` |
-| Base Sepolia | `0x5f309aE9A9A364Ae18af77b7733bB9C43A032A4A` |
-| Avalanche Fuji | `0x0D3B7bd972F4Cc3CDAB62E1cFafcA79F8d7167f5` |
+| Arc burn | [`0x987b…31be`](https://explorer.arc.io/tx/0x987bf10c253fbbe4f47b7b25d36cff4bc0f534f01514aebaee78faf5034e31be) |
+| Base mint | [`0x1878…6462`](https://basescan.org/tx/0x187802da8e2326eeabc93d1e8e013c7e8fcf6f74cc1bcf33e0a7ff05d3f36462) |
+| Base burn | [`0x2e48…19d`](https://basescan.org/tx/0x2e488fdc6614a9fff0921dc02fd9c701290a6bb6b397ffdf14a1dc4cd825c19d) |
+| Arc mint | [`0x59cc…bc23`](https://explorer.arc.io/tx/0x59cc578c955a3b7f32e9d985f2e3970d1b2a38d4d8dee4f6f435fd4ed4adbc23) |
 
-### GasRelayer
-| Chain | Address |
-|---|---|
-| Arc Testnet | `0xf89773D7d9C43c01203793bf991e2550975a0C49` |
-| Ethereum Sepolia | `0x5eA2A91629245074D01EFf64fc223233c2a805E6` |
-| Base Sepolia | `0x5bE70628f49aFb90D81d169bff1533F437B967BB` |
-| Avalanche Fuji | `0x53183000a7Ae24AE9F1126271a66Eff1161a58Ec` |
-
-### YieldVault
-| Chain | Address | APY |
-|---|---|---|
-| Arc Testnet | `0xFf8f0Fc1Cca51ddE49ee1E7083D36CC99Af01665` | 18.5% |
-| Ethereum Sepolia | `0xd4a11E7C3512A5c9C09E0296bB06490244476673` | 7.8% |
-| Base Sepolia | `0x0D3B7bd972F4Cc3CDAB62E1cFafcA79F8d7167f5` | 12.3% |
-| Avalanche Fuji | `0xEE39e1690F1bE07e8a68813f57cE3142197CECf6` | 9.2% |
-
----
+See [Mainnet validation](docs/mainnet-validation.md) for the tested parameters,
+recovery guarantees, and limitations.
 
 ## Run locally
 
+Requirements: Node.js 20+ and pnpm 10+.
+
 ```bash
+git clone https://github.com/osr21/arc-relay-bridge.git
+cd arc-relay-bridge
 pnpm install
 pnpm --filter @workspace/arc-bridge run dev
 ```
 
-Get testnet USDC from [faucet.circle.com](https://faucet.circle.com), add Arc Testnet to MetaMask (Chain ID `5042002`, RPC `https://rpc.testnet.arc.network`), and bridge.
+The standard browser bridge does not need a deployer key, API key, or backend
+signer. Optional server and contract-development variables are documented in
+`.env.example`; real values must remain in secret storage.
 
----
+```bash
+pnpm --filter @workspace/arc-bridge run typecheck
+pnpm --filter @workspace/scripts exec tsx --test \
+  ../artifacts/arc-bridge/src/lib/bridge.mainnet.test.ts
+```
 
-## Key links
+## Documentation
 
-- [Arc Docs](https://docs.arc.io)
-- [Arc Developer Discord](https://discord.com/invite/buildonarc)
-- [Circle CCTP V2](https://developers.circle.com/stablecoins/cctp-getting-started)
-- [Circle App Kit](https://docs.arc.io/app-kit)
-- [Circle Faucet](https://faucet.circle.com)
-- [Arc Testnet Explorer](https://testnet.arcscan.app)
+- [Architecture and product scope](docs/overview.md)
+- [Mainnet validation](docs/mainnet-validation.md)
+- [Technical reference](docs/technical-reference.md)
+- [Development guide](docs/development.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Deferred relay protocol](docs/relay-mainnet-protocol.md)
+
+Testnet contracts and experiments may remain in the repository for historical
+development work, but they are not imported by the mainnet runtime and are not
+part of this release.
+
+## Official references
+
+- [Connect to Arc](https://docs.arc.io/arc/references/connect-to-arc)
+- [Circle CCTP contract addresses](https://developers.circle.com/cctp/references/contract-addresses)
+- [Circle USDC addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses)
+- [Circle CCTP overview](https://developers.circle.com/cctp)
+- [Base network information](https://docs.base.org/get-started/connect-to-base)
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
