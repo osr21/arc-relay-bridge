@@ -54,7 +54,9 @@ contract FeeRouter {
     /// @notice USDC token on this chain (6-decimal ERC-20).
     address public immutable usdc;
     /// @notice Circle CCTP V2 TokenMessenger on this chain.
-    address public immutable tokenMessenger;
+    /// @dev Stored once with no setter. Arc rejects the constructor bytecode
+    /// shape produced by two immutables, so only USDC remains immutable.
+    address public tokenMessenger;
 
     // ── Mutable admin state ──────────────────────────────────────────────────
     address public owner;

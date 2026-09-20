@@ -1,0 +1,40 @@
+{
+  "chainId": 5042,
+  "network": "Arc Mainnet",
+  "deployer": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+  "feeRecipientHash": "0xcc0208a0ac60f55c412b7255d365c385cdf15c55de33f11f79513be5ce70901f",
+  "compiler": "solc 0.8.20",
+  "optimizerRuns": 200,
+  "evmVersion": "paris",
+  "sourceHashes": {
+    "GasRelayerV2": "0xaee55a2bcbf003322a2bbb370b52a2ae1c1075c787a2d1ebdb3ddd6792702d46",
+    "FeeRouter": "0x096692f75b3e556b49fbc9e76fdc04d58e84844e7c9ecc3deebda93d66e039fa"
+  },
+  "creationBytecodeHashes": {
+    "GasRelayerV2": "0x8e3625203dc53a86821102eaebe92024e7e3f6e5579f577e206eb691c4d30152",
+    "FeeRouter": "0x9958679d4c047e6b7656656cc8f37bbef7273fa492f57c73382b69ca65832617"
+  },
+  "contracts": {
+    "GasRelayerV2": {
+      "address": "0x8d4B57eD464df10414Dde3ADC2E403a01ebc50d8",
+      "deploymentTxHash": "0xd6cdc98904300810a190005c5a82d9bacadce435c01974bf71f9c3a47f6d013b",
+      "status": "verified",
+      "relayFeeUnits": "50000",
+      "relayFeeUsdc": "0.05",
+      "paused": false,
+      "blockNumber": 21906885,
+      "runtimeCodeHash": "0xb39c3c82f8caabbb6123f94bce636aa5a3e92c250bb960c1ea3f16ad9f53e455",
+      "protocolVersion": "gas-relayer-v2/cctp-v2-hook-v1"
+    },
+    "FeeRouter": {
+      "address": "0xf7082fB6Bdcfdd412984A047bdd22C8cebeb4090",
+      "deploymentTxHash": "0x1c0af91b23ec2fd52bdd9a265730f5f59e5d19cba1c4e5f954719133c7e6fcde",
+      "status": "verified",
+      "feeBps": 1,
+      "feePercent": "0.01",
+      "paused": false,
+      "blockNumber": 21906903,
+      "runtimeCodeHash": "0xeeb334f38c12802d4d6e92d889a743b3d75f43ea8e1b8eac62c852485f22f567"
+    }
+  }
+}

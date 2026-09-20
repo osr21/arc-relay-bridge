@@ -29,7 +29,10 @@ interface IMessageTransmitterV2 {
  */
 contract GasRelayerV2 {
     address public immutable usdc;
-    address public immutable messageTransmitter;
+    // Stored once in the constructor and intentionally has no setter. Keeping
+    // this as ordinary storage leaves the deployment bytecode with one
+    // immutable; Arc rejects the 0x60c0 constructor shape produced by two.
+    address public messageTransmitter;
 
     address public owner;
     address public pendingOwner;
