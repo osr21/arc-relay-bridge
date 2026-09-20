@@ -1,3 +1,30 @@
 uploads = []
 generated = []
-outputs = []
+
+[[outputs]]
+id = "MhBDIAL3kqru4BVpKDBG5"
+uri = "file://deployments/gas-relayer-v2-arc-mainnet-verification.json"
+type = "unspecified"
+title = "GasRelayerV2 Arc Mainnet Verification JSON"
+description = "Explorer-ready Standard JSON verification bundle for GasRelayerV2 on Arc Mainnet, validated against the deployment transaction and live contract."
+logical_id = "66ba3316-5476-49ce-847b-b3ccd9e9d142"
+content_hash = "sha256:5a863ac59bdccdeab62d88603b63b2c433dd2eebd4bbbd1a2a9290b5e87e376a"
+size = 11932
+mtime_ms = 1789945389225
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:3b0dacfd-d67c-422b-9c9c-b211c6a5637c/66ba3316-5476-49ce-847b-b3ccd9e9d142/3f8e9c11-a1c0-4bff-acb9-5f0d6340686f"
+storage_version_token = "1789945395309758"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "3QmHYSiLAdnNEuY328Ar_"
+uri = "file://deployments/gas-relayer-v2-arc-mainnet-standard-input.json"
+type = "unspecified"
+title = "GasRelayerV2 Standard JSON Input"
+description = "Direct-upload Solidity Standard JSON Input for Arc Explorer contract verification."
+logical_id = "4611f606-bbcf-418a-a792-29eb085296ed"
+content_hash = "sha256:f5df46fd68419591a7e0c19d1dfea226f6e250e91a1988a9a5f8bdc8511f976b"
+size = 10603
+mtime_ms = 1789945414669
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:3b0dacfd-d67c-422b-9c9c-b211c6a5637c/4611f606-bbcf-418a-a792-29eb085296ed/f2f3fe73-e9fe-4c20-9532-0edbb78a79d3"
+storage_version_token = "1789945417746847"
+content_type = "application/octet-stream"
