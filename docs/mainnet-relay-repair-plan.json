@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "sourceHash": "68b11061144b07a9fcee4789bcf82673c8b28f145717afff050a5e3092f1dd7a",
+  "configHash": "d76ac57fc09b2c830d91f80f3956ca268825763ca9627d27e4753733337649eb",
+  "owner": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+  "chains": [
+    {
+      "name": "Arc",
+      "chainId": 5042,
+      "domain": 26,
+      "nonce": 23,
+      "relay": "0x64D160b7E91e78e52dFc0e8829640E32A919164C",
+      "counterpart": "0xD9829BcF70b814b8d0e746e383aBD5e3B512E620"
+    },
+    {
+      "name": "Base",
+      "chainId": 8453,
+      "domain": 6,
+      "nonce": 2071,
+      "relay": "0xD9829BcF70b814b8d0e746e383aBD5e3B512E620",
+      "counterpart": "0x64D160b7E91e78e52dFc0e8829640E32A919164C"
+    }
+  ],
+  "simulation": "not run: eth_call state overrides are endpoint-specific; deployment requires constructor and getter verification"
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "environment": "mainnet",
+  "status": "certified",
+  "chains": {
+    "arc": {
+      "id": 5042,
+      "cctpDomain": 26,
+      "rpcUrl": "https://rpc.mainnet.arc.io",
+      "explorerUrl": "https://explorer.arc.io",
+      "usdcAddress": "0x3600000000000000000000000000000000000000",
+      "tokenMessenger": "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+      "messageTransmitter": "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+      "gasRelayer": "0x64D160b7E91e78e52dFc0e8829640E32A919164C",
+      "accountAbstraction": null
+    },
+    "base": {
+      "id": 8453,
+      "cctpDomain": 6,
+      "rpcUrl": "https://mainnet.base.org",
+      "explorerUrl": "https://basescan.org",
+      "usdcAddress": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "tokenMessenger": "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+      "messageTransmitter": "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+      "gasRelayer": "0xD9829BcF70b814b8d0e746e383aBD5e3B512E620",
+      "accountAbstraction": null
+    }
+  },
+  "capabilities": {
+    "bridge": true,
+    "relay": true,
+    "gasless": false,
+    "refuel": false,
+    "yield": false
+  }
+}

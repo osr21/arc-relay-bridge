@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "planHash": "20b860eddf4bf376116cc8c525d26d8b51d74156c1df770a6337393bf20cedec",
+  "owner": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+  "chains": [
+    {
+      "name": "Arc",
+      "nonce": 6,
+      "relay": "0xD52a7dd875821757440501afFC24Cf2623259AD8",
+      "paymaster": "0x6AD3F269d041dE5572771c7050e4F3741d943323",
+      "feeRouter": "0xb992434D77F1D7c7d235e1caa04b713A9ADeAAcc"
+    },
+    {
+      "name": "Base",
+      "nonce": 2059,
+      "relay": "0x357D7B7E64A2C5F9C525a5a2DB40A4243C7E89F2",
+      "paymaster": "0x863ea624847aC7D7Cb19962F74645E3a208f4Ac0",
+      "feeRouter": "0x0b0DCf724703c68E1CABCD95324e0D953cF841E4"
+    }
+  ],
+  "verifiedCanary": false,
+  "capabilitiesEnabled": false,
+  "canaryDirections": [],
+  "canaryAttempt": {
+    "direction": "arc-to-base",
+    "status": "stopped-before-burn",
+    "approvalTransaction": "0xec6434ac25cef9336c606aa21197c7eae92f3abff10c4ad2ec76eb750d44ac65",
+    "approvalAmount": "100000",
+    "burnTransaction": null,
+    "reason": "The deployed relay declared Circle TokenMessengerV2.depositForBurnWithHook as returning uint64, but Circle's current function returns no data. Solidity reverted while decoding the empty successful return, rolling back the simulated burn."
+  }
+}

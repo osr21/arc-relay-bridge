@@ -85,6 +85,10 @@ const CONTRACTS: ContractSpec[] = [
       MESSAGE_TRANSMITTER,
       deployer,
       RELAY_FEE,
+      TOKEN_MESSENGER,
+      chain.domain,
+      chain.domain === 26 ? 6 : 26,
+      ethers.zeroPadValue(deployer, 32),
     ],
   },
   {

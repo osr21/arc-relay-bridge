@@ -91,3 +91,65 @@ and Base L1 data fees are not included in the quoted execution costs.
 - [Circle CCTP addresses](https://developers.circle.com/cctp/references/contract-addresses)
 - [Circle USDC addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses)
 - [Pimlico supported chains](https://docs.pimlico.io/guides/supported-chains)
+
+
+## 2026-09-17 deployment and canary result
+
+Six contracts were deployed under the approved cumulative caps. All deployment
+receipts succeeded, but no mainnet capability was enabled.
+
+The first Arc-to-Base canary stopped before the burn was signed. The Arc USDC
+approval of `0.10 USDC` to the deployed Arc relay succeeded in transaction
+`0xec6434ac25cef9336c606aa21197c7eae92f3abff10c4ad2ec76eb750d44ac65`.
+The subsequent burn estimate reverted, so no USDC was burned and no Circle
+message was created.
+
+Read-only state-override diagnosis showed that Circle's Arc
+`TokenMessengerV2.depositForBurnWithHook` completed its internal work and
+returned empty data, matching Circle's current source ABI. The deployed relay
+incorrectly declared a `uint64` return and reverted while Solidity decoded the
+empty successful return. The source interface has been corrected to declare no
+return value, and the 16-group adversarial relay suite passes with the corrected
+ABI.
+
+The corrected relays require a new paired deployment because each relay binds
+the other relay address immutably. The read-only 110% gas reservations at the
+current nonces are:
+
+- Arc: relay `0xC390aCA2c3E0d350CAC94C6b8eBC2C1d8885b34f`,
+  maximum `0.050616025308` native USDC gas.
+- Base: relay `0x5c7c462ebF5D7aC66e418D992657b62A81d7D9c9`,
+  maximum `0.000015186558` ETH gas.
+
+These reservations exceed the remaining Arc authorization. Do not deploy the
+corrected pair or resume either canary until a new exact cumulative budget is
+approved and a separate repair plan has passed independent review.
+
+
+## Authorized deployment and canary operator
+
+`mainnet-launch` is fail-closed and defaults to a read-only dry run. It
+compiles current `GasRelayerV2.sol`, `Paymaster.sol`, and `FeeRouter.sol`
+source with solc 0.8.20 (optimizer 200, Paris), never using checked-in
+bytecode:
+
+```sh
+pnpm --filter @workspace/scripts run mainnet-launch
+pnpm --filter @workspace/scripts run mainnet-launch -- canary --direction arc-to-base
+```
+
+Deployment requires all three exact acknowledgements and an operator key only
+in the execution environment (the key is not read in dry-run mode):
+
+```sh
+MAINNET_DEPLOYER_KEY=... pnpm --filter @workspace/scripts run mainnet-launch -- \
+  --execute --ack-mainnet --ack-no-funding --ack-gas-caps
+```
+
+The command is restricted to Arc 5042 and Base 8453, pins CCTP V2, USDC, and
+EntryPoint addresses, binds predicted counterpart relays before deployment,
+and writes only `docs/mainnet-deployment-manifest.json`. It never funds a
+Paymaster, refuels, enables capabilities, publishes, or touches a testnet
+manifest. A live canary requires the same acknowledgements and resumes from
+the atomic `docs/mainnet-canary-state.json` state file; an existing burn
+receipt is never reburned.

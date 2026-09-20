@@ -41,4 +41,21 @@ export async function assertBackendEnvironment(): Promise<void> {
   if (!chainIds || chainIds.length !== 2 || chainIds[0] !== 5042 || chainIds[1] !== 8453) {
     throw new Error("The API is not configured for Arc Mainnet and Base Mainnet.");
   }
+  const mainnetProfile = status.mainnet as {
+    stage?: string;
+    live?: boolean;
+    features?: Record<string, { enabled?: boolean }>;
+  } | undefined;
+  const features = mainnetProfile?.features;
+  const certifiedRelayOnly =
+    mainnetProfile?.stage === "live" &&
+    mainnetProfile.live === true &&
+    features?.bridge?.enabled === true &&
+    features?.relay?.enabled === true &&
+    features?.gasless?.enabled === false &&
+    features?.refuel?.enabled === false &&
+    features?.yield?.enabled === false;
+  if (!certifiedRelayOnly) {
+    throw new Error("The API mainnet profile is not the certified bridge-and-relay profile; actions remain disabled.");
+  }
 }

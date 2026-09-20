@@ -45,11 +45,11 @@ documents optional server and contract-development variables. Store real values
 in Replit Secrets or an equivalent secret manager; never place them in source
 files, shell history, documentation, issue bodies, or screenshots.
 
-`DEPLOYER_PRIVATE_KEY` is deployment-script-only. The production API does not
-read private keys or sign transactions. It must not be provisioned to the API
-deployment. A future relayer, if approved, must use a separate narrowly funded
-`RELAYER_PRIVATE_KEY` with reviewed authorization, durable idempotency, and
-post-broadcast reconciliation; that variable is currently reserved and unused.
+`DEPLOYER_PRIVATE_KEY` is deployment-script-only and must not be provisioned to
+the API deployment. The production relay reads only `RELAYER_PRIVATE_KEY`, which
+must be a separate narrowly funded operator key. It may submit relay transactions
+only to the certified Arc (5042) and Base (8453) GasRelayer contracts. Durable
+idempotency and post-broadcast reconciliation remain mandatory.
 
 ## Changing bridge behavior
 

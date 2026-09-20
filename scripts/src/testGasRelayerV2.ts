@@ -5,7 +5,7 @@
  * only models destinationCaller and replay behavior; it does NOT validate
  * Circle attestations and must never be used as evidence about the deployed
  * Circle MessageTransmitter. Production authentication is performed by the
- * immutable Circle MessageTransmitter passed to GasRelayerV2 at deployment.
+ * constructor-bound Circle protocol contracts passed to GasRelayerV2 at deployment.
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -27,6 +27,7 @@ import solc from "solc";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const relaySource = readFileSync(resolve(__dirname, "../../contracts/GasRelayerV2.sol"), "utf8");
+const counterpartWord = `0x${"00".repeat(31)}01`;
 
 const mocksSource = `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -48,6 +49,15 @@ contract MockUSDC {
         balanceOf[to] += amount;
         return true;
     }
+
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        require(balanceOf[from] >= amount, "MockUSDC: insufficient balance");
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+
+    function approve(address, uint256) external pure returns (bool) { return true; }
 }
 
 /// @dev Local test double only. It does not implement Iris attestation checks.
@@ -99,6 +109,22 @@ contract MockMessageTransmitter {
         usdc.mint(msg.sender, mintAmount);
         return true;
     }
+}
+
+contract MockTokenMessenger {
+    MockUSDC public immutable usdc;
+    uint32 public lastDestinationDomain;
+    bytes32 public lastDestinationRelay;
+    bytes public lastHook;
+    constructor(address _usdc) { usdc = MockUSDC(_usdc); }
+    function depositForBurnWithHook(
+        uint256 amount, uint32 destinationDomain, bytes32 mintRecipient, address, bytes32, uint256, uint32, bytes calldata hookData
+    ) external {
+        lastDestinationDomain = destinationDomain;
+        lastDestinationRelay = mintRecipient;
+        lastHook = hookData;
+        usdc.transferFrom(msg.sender, address(0xdead), amount);
+    }
 }`;
 
 interface Artifact {
@@ -136,6 +162,7 @@ function compile(): Record<string, Artifact> {
     relay: artifact("GasRelayerV2.sol", "GasRelayerV2"),
     usdc: artifact("Mocks.sol", "MockUSDC"),
     transmitter: artifact("Mocks.sol", "MockMessageTransmitter"),
+    tokenMessenger: artifact("Mocks.sol", "MockTokenMessenger"),
   };
 }
 
@@ -175,8 +202,11 @@ function makeV2Message(args: {
   hookMaxFee: bigint;
   headerVersion?: number;
   bodyVersion?: number;
+  destinationDomain?: number;
+  sourceDomain?: number;
   destinationCaller?: string;
   mintRecipient?: string;
+  messageSender?: string;
   amount?: bigint;
   nonce?: string;
 }): string {
@@ -185,8 +215,8 @@ function makeV2Message(args: {
     ["uint32", "uint32", "uint32", "bytes32", "bytes32", "bytes32", "bytes32", "uint32", "uint32"],
     [
       args.headerVersion ?? 1,
-      0,
-      0,
+      args.sourceDomain ?? 6,
+      args.destinationDomain ?? 26,
       args.nonce ?? `0x${"11".repeat(32)}`,
       zero32,
       zero32,
@@ -202,7 +232,7 @@ function makeV2Message(args: {
       zero32,
       addressWord(args.mintRecipient ?? args.relay),
       args.amount ?? 5_000_000n,
-      zero32,
+      args.messageSender ?? counterpartWord,
       0n,
       0n,
       0n,
@@ -239,28 +269,37 @@ async function main(): Promise<void> {
 
   const usdc = await deploy(artifacts.usdc);
   const transmitter = await deploy(artifacts.transmitter, await usdc.getAddress());
+  const tokenMessenger = await deploy(artifacts.tokenMessenger, await usdc.getAddress());
   const fee = 1_000_000n;
+  const otherAddress = await other.getAddress();
   const relayer = await deploy(
     artifacts.relay,
     await usdc.getAddress(),
     await transmitter.getAddress(),
     await feeRecipient.getAddress(),
     fee,
+    await tokenMessenger.getAddress(),
+    26,
+    6,
+    counterpartWord,
   );
   const relayAddress = await relayer.getAddress();
   const recipientAddress = await recipient.getAddress();
-  const otherAddress = await other.getAddress();
 
   // Deploy-time configuration checks and version marker.
   await expectRevert(
     async () => new ContractFactory(artifacts.relay.abi, artifacts.relay.bytecode, owner).deploy(
       ZeroAddress, await transmitter.getAddress(), await feeRecipient.getAddress(), fee,
+      await tokenMessenger.getAddress(),
+      26, 6, counterpartWord,
     ),
     "GasRelayerV2: zero usdc",
   );
   await expectRevert(
     async () => new ContractFactory(artifacts.relay.abi, artifacts.relay.bytecode, owner).deploy(
       await usdc.getAddress(), otherAddress, await feeRecipient.getAddress(), fee,
+      await tokenMessenger.getAddress(),
+      26, 6, counterpartWord,
     ),
     "GasRelayerV2: transmitter has no code",
   );
@@ -275,6 +314,59 @@ async function main(): Promise<void> {
     hookMaxFee: 2_000_000n,
   });
   await (await transmitter.setMintAmount(5_000_000n)).wait();
+
+  // The constructor pins the Arc/Base direction (this fixture uses Base's
+  // domain 6) and the source wrapper cannot redirect the burn elsewhere.
+  await expectRevert(
+    () => relayer.relay(
+      makeV2Message({ relay: relayAddress, hookRecipient: recipientAddress, hookMaxFee: 2_000_000n, destinationDomain: 6 }),
+      "0x", recipientAddress, 2_000_000n,
+    ),
+    "GasRelayerV2: invalid destination domain",
+  );
+  await (await usdc.mint(await owner.getAddress(), 1_000_000n)).wait();
+  await expectRevert(
+    () => relayer.depositForBurnWithHook(
+      1_000_000n, 26, addressWord(otherAddress), recipientAddress, 2_000_000n, 0, 1000,
+    ),
+    "GasRelayerV2: invalid destination domain",
+  );
+  await expectRevert(
+    () => relayer.depositForBurnWithHook(
+      1_000_000n, 6, addressWord(recipientAddress), recipientAddress, 2_000_000n, 0, 1000,
+    ),
+    "GasRelayerV2: invalid counterpart relay",
+  );
+  await (await relayer.depositForBurnWithHook(
+    1_000_000n, 6, counterpartWord, recipientAddress, 2_000_000n, 0, 1000,
+  )).wait();
+  assert(await tokenMessenger.lastDestinationDomain() === 6n, "wrapper pins destination domain");
+  assert(await tokenMessenger.lastDestinationRelay() === counterpartWord, "wrapper pins counterpart relay");
+  const expectedHook = AbiCoder.defaultAbiCoder().encode(
+    ["address", "uint256"], [recipientAddress, 2_000_000n],
+  );
+  assert((await tokenMessenger.lastHook()) === expectedHook, "wrapper binds canonical hook");
+
+  await expectRevert(
+    () => relayer.relay(
+      makeV2Message({
+        relay: relayAddress, hookRecipient: recipientAddress, hookMaxFee: 2_000_000n,
+        sourceDomain: 26, nonce: `0x${"66".repeat(32)}`,
+      }),
+      "0x", recipientAddress, 2_000_000n,
+    ),
+    "GasRelayerV2: invalid source domain",
+  );
+  await expectRevert(
+    () => relayer.relay(
+      makeV2Message({
+        relay: relayAddress, hookRecipient: recipientAddress, hookMaxFee: 2_000_000n,
+        messageSender: addressWord(otherAddress), nonce: `0x${"77".repeat(32)}`,
+      }),
+      "0x", recipientAddress, 2_000_000n,
+    ),
+    "GasRelayerV2: invalid message sender",
+  );
 
   // The external recipient exploit is closed: caller arguments must equal the
   // source-chain hook, before the transmitter is called.
@@ -390,7 +482,26 @@ async function main(): Promise<void> {
     "GasRelayerV2: cannot rescue USDC",
   );
 
-  console.log("GasRelayerV2 adversarial tests: PASS (13 security assertions/groups)");
+  // USDC recovery is paused-only, cancellable, and timelocked.
+  await (await relayer.pause()).wait();
+  await (await usdc.mint(relayAddress, 123n)).wait();
+  await (await relayer.requestUsdcRecovery(recipientAddress, 123n)).wait();
+  await expectRevert(
+    () => relayer.requestUsdcRecovery(recipientAddress, 123n),
+    "GasRelayerV2: recovery pending",
+  );
+  await (await relayer.cancelUsdcRecovery()).wait();
+  await (await relayer.requestUsdcRecovery(recipientAddress, 123n)).wait();
+  await expectRevert(
+    () => relayer.executeUsdcRecovery(),
+    "GasRelayerV2: recovery not ready",
+  );
+  await provider.send("evm_increaseTime", [2 * 24 * 60 * 60 + 1]);
+  await provider.send("evm_mine", []);
+  await (await relayer.executeUsdcRecovery()).wait();
+  assert((await usdc.balanceOf(relayAddress)) === 0n, "recovered USDC leaves relayer");
+
+  console.log("GasRelayerV2 adversarial tests: PASS (16 security assertions/groups)");
 }
 
 main().catch((error: unknown) => {

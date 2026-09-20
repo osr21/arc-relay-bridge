@@ -19,6 +19,7 @@ export interface BridgeSession {
   recipient: string;
   savedAt: number;
   intentId?: string;
+  useGasRelay?: boolean;
 }
 
 export interface BridgeIntent {
@@ -150,7 +151,8 @@ function isValidSession(value: unknown): value is BridgeSession {
     ((session.sourceMessageHash === undefined && session.sourceLogIndex === undefined) ||
       (validHash(session.sourceMessageHash) &&
        typeof session.sourceLogIndex === "number" && session.sourceLogIndex >= 0)) &&
-    (session.intentId === undefined || /^[a-zA-Z0-9_-]{8,128}$/.test(session.intentId))
+    (session.intentId === undefined || /^[a-zA-Z0-9_-]{8,128}$/.test(session.intentId)) &&
+    (session.useGasRelay === undefined || typeof session.useGasRelay === "boolean")
   );
 }
 

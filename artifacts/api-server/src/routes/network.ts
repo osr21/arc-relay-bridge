@@ -10,15 +10,18 @@ const router: IRouter = Router();
 /**
  * GET /api/network-status
  *
- * Public, non-sensitive readiness information. It never inspects deployment
- * keys, RPC credentials, or any other secret configuration.
+ * Public, non-sensitive readiness information. It reports only whether required
+ * runtime configuration exists; it never exposes secret values.
  */
 router.get("/network-status", (_req, res) => {
   const profile = getNetworkProfile();
 
   res.json({
     environment: profile.environment,
-    configurationValid: !profile.invalidEnvironment,
+    configurationValid:
+      !profile.invalidEnvironment &&
+      Boolean(process.env["DATABASE_URL"]) &&
+      Boolean(process.env["RELAYER_PRIVATE_KEY"]),
     mainnet: {
       stage: MAINNET_RELEASE.stage,
       live: MAINNET_RELEASE.live,

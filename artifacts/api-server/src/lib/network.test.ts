@@ -48,8 +48,6 @@ test("mainnet safety gate normalizes mixed-case and trailing-slash transaction p
 
   try {
     for (const route of [
-      ["/ReLaY/", "relay"],
-      ["/rElAy/FeE/", "relay"],
       ["/PAYMASTER/ChAiNs/", "gasless"],
       ["/pAyMaStEr/BaLaNcE/0x0000000000000000000000000000000000000000/", "gasless"],
       ["/BuNdLeR/base-sepolia/", "gasless"],
@@ -82,9 +80,8 @@ test("mainnet gate default-denies unknown paths and blocked POSTs before body pa
   try {
     // `body` is deliberately absent from the request mock: the gate only needs
     // method/path and is mounted before express.json in app.ts.
-    const malformedBodyRoute = await invokeGate("/ReLaY/", "POST");
-    assert.equal(malformedBodyRoute.status, 503);
-    assert.equal((malformedBodyRoute.body as { code?: string }).code, "MAINNET_NOT_READY");
+    assert.equal((await invokeGate("/ReLaY/", "POST")).next, true);
+    assert.equal((await invokeGate("/rElAy/FeE/", "GET")).next, true);
 
     const unknownRoute = await invokeGate("/future-money-endpoint/");
     assert.equal(unknownRoute.status, 503);

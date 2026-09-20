@@ -16,8 +16,10 @@ controls bridged funds.
 8. Switch to the destination network and call `receiveMessage`.
 9. Record completion and clear the resumable session.
 
-The bridge uses finality threshold `2000`, `maxFee = 0`, and an unrestricted
-destination caller. It charges no application fee.
+The live mainnet bridge uses finality threshold `2000` and the certified
+GasRelayerV2 hook path in both directions. The destination caller and mint
+recipient are bound to the destination relayer, and the attested hook binds the
+final recipient and maximum fee. The relay fee is `0.05 USDC`.
 
 ## Reliability model
 
@@ -29,19 +31,17 @@ Source and Iris message bytes are not assumed to be identical. Correlation
 checks immutable fields and fails closed if no unique match exists. Resume also
 checks the attested nonce to avoid submitting a duplicate destination mint.
 
-## Disabled products
+## Relay-only launch
 
-Relay, gasless transactions, refuel, and yield are not part of the live bridge.
-Their historical contracts and testnet experiments must not be interpreted as
+Bridge and relay are the only enabled mainnet capabilities. The API validates
+the Arc/Base CCTP V2 message and hook bindings, records a durable replay journal,
+and signs the destination relay with a separate narrowly funded
+`RELAYER_PRIVATE_KEY`.
+
+Gasless transactions, refuel, and yield remain disabled. Historical contracts
+and testnet experiments for those products must not be interpreted as enabled
 mainnet deployments.
 
-The production API exposes only health, mainnet chain metadata, network status,
-and Circle attestation polling. It does not import or run payout, bundler,
-paymaster, yield, oracle, indexer, or deployment routes, and it never reads a
-private key or signs a transaction.
-
-- Relay needs an authenticated payout design, reviewed deployment, durable
-  idempotency, and funded operations.
 - Gasless mode needs confirmed Arc Mainnet bundler support, paymaster review,
   sponsorship policy, and funding.
 - Refuel needs durable payout reconciliation and chain-native liquidity.

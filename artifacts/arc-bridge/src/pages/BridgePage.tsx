@@ -10,6 +10,7 @@ import {
   switchToChain,
   executeBridge,
   resumeBridge,
+  resumeBridgeGasRelay,
   friendlyError,
   addUsdcToWallet,
   GAS_RELAY_FEE_UNITS,
@@ -36,8 +37,7 @@ export default function BridgePage() {
   const [amount, setAmount]       = useState("");
   const [recipient, setRecipient] = useState("");
   const [useCustomRecipient, setUseCustomRecipient] = useState(false);
-  const useGasRelay = false;
-  const setUseGasRelay = (_value: boolean) => undefined;
+  const useGasRelay = true;
   const useGasless = false;
   const setUseGasless = (_value: boolean) => undefined;
   const saWalletBalance = "—";
@@ -253,7 +253,10 @@ export default function BridgePage() {
           feeTxHash:    status.feeTxHash,
           messageBytes: status.messageBytes,
           messageHash: status.messageBytes ? ethers.keccak256(status.messageBytes) : undefined,
-          sourceMessageHash: status.messageBytes ? ethers.keccak256(status.messageBytes) : undefined,
+          sourceMessageHash:
+            status.messageBytes && status.sourceLogIndex !== undefined
+              ? ethers.keccak256(status.messageBytes)
+              : undefined,
           sourceLogIndex: status.sourceLogIndex,
           fromChainId:  fromChain.id,
           toChainId:    toChain.id,
@@ -262,12 +265,20 @@ export default function BridgePage() {
           recipient:    effectiveRecipient,
           savedAt:      Date.now(),
           intentId:     status.intentId,
+          useGasRelay:  useGasRelay && !!toChain.gasRelayerAddress,
         });
       }
     };
 
     try {
-      await executeBridge(fromChain, toChain, amount, effectiveRecipient, trackStatus);
+      await executeBridge(
+        fromChain,
+        toChain,
+        amount,
+        effectiveRecipient,
+        trackStatus,
+        { useGasRelay: useGasRelay && !!toChain.gasRelayerAddress },
+      );
       clearSession(lastBurnTxRef.current);
       if (lastBurnTxRef.current) {
         saveBridgeHistory({
@@ -320,17 +331,26 @@ export default function BridgePage() {
     };
 
     try {
-      await resumeBridge(
-          from, to,
+      if (activeSession.useGasRelay && to.gasRelayerAddress) {
+        await resumeBridgeGasRelay(
+          from,
+          to,
           activeSession.burnTxHash,
           activeSession.messageBytes,
           activeSession.feeTxHash,
           activeSession.recipient,
-          activeSession.amount,
-          activeSession.sourceMessageHash,
-          activeSession.sourceLogIndex,
           trackResumeStatus,
         );
+      } else {
+        await resumeBridge(
+          from,
+          to,
+          activeSession.burnTxHash,
+          activeSession.messageBytes,
+          activeSession.feeTxHash,
+          trackResumeStatus,
+        );
+      }
        clearSession(lastBurnTxRef.current);
       if (lastBurnTxRef.current) {
         saveBridgeHistory({
@@ -391,7 +411,11 @@ export default function BridgePage() {
     parsedAmount > fromBalanceNum;
 
   // Relay-fee minimum guard — net received must be > 0 after all fees deducted
-  const belowRelayMin = false;
+  const belowRelayMin =
+    useGasRelay &&
+    !!toChain.gasRelayerAddress &&
+    amountIsValid &&
+    ethers.parseUnits(amount.trim(), 6) <= GAS_RELAY_FEE_UNITS;
 
   // Estimated bridge time — Arc source needs finalized attestation (~3–5 min), others ~1–3 min
   const estimatedTime = fromChain.isArc ? "~3–5 min" : "~1–3 min";
@@ -655,7 +679,7 @@ export default function BridgePage() {
               {/* Relay fee minimum warning */}
               {belowRelayMin && !insufficientBalance && (
                 <p className="text-xs text-amber-400 px-1">
-                  Amount too low — the 1 USDC relay fee would consume the entire transfer.
+                  Amount too low — the {formatUsdc(GAS_RELAY_FEE_UNITS)} USDC relay fee would consume the entire transfer.
                 </p>
               )}
 
@@ -715,35 +739,21 @@ export default function BridgePage() {
                 )}
               </div>
 
-              {/* ── Gas Relay toggle ── */}
-              {false && toChain.gasRelayerAddress && (
+              {/* ── Certified mainnet relay ── */}
+              {toChain.gasRelayerAddress && (
                 <div className="flex items-center justify-between px-4 py-3 bg-slate-800/30 rounded-xl border border-slate-700/40">
                   <div className="flex items-start gap-2">
                     <Zap className="w-3.5 h-3.5 text-[#4F9CF9] mt-0.5 flex-shrink-0" />
                     <div>
-                      <p className="text-xs text-slate-300 font-medium">Gasless relay</p>
+                      <p className="text-xs text-slate-300 font-medium">Mainnet relay</p>
                       <p className="text-[10px] text-slate-500 mt-0.5">
-                        Skip wallet switch — 1 USDC relay fee
+                        Required certified path — {formatUsdc(GAS_RELAY_FEE_UNITS)} USDC relay fee
                       </p>
                     </div>
                   </div>
-                  <button
-                    onClick={() => setUseGasRelay(!useGasRelay)}
-                    disabled={isProcessing}
-                    className={cn(
-                      "relative w-9 h-5 rounded-full transition-colors duration-200 flex-shrink-0",
-                      useGasRelay ? "bg-[#4F9CF9]" : "bg-slate-700",
-                      isProcessing && "opacity-50 cursor-not-allowed"
-                    )}
-                    aria-checked={useGasRelay}
-                    role="switch"
-                    aria-label="Enable gasless relay"
-                  >
-                    <span className={cn(
-                      "absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200",
-                      useGasRelay && "translate-x-4"
-                    )} />
-                  </button>
+                  <span className="text-[10px] font-semibold text-[#4F9CF9] uppercase tracking-wide">
+                    Required
+                  </span>
                 </div>
               )}
 
@@ -1138,7 +1148,7 @@ export default function BridgePage() {
 
           <div className="px-4 py-3 bg-[#111827]/60 border border-emerald-500/10 rounded-xl">
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Standard CCTP V2 bridge · zero application fee. The amount received equals the amount sent.
+              Certified CCTP V2 relay · {formatUsdc(GAS_RELAY_FEE_UNITS)} USDC relay fee. No simulated yield or gas sponsorship.
             </p>
           </div>
 

@@ -59,11 +59,11 @@ export default function MainnetPreparationPage({ area }: { area: Area }) {
           </div>
           <div>
             <h1 className="font-bold text-base leading-none">Arc Relay Bridge</h1>
-            <p className="text-slate-500 text-[11px] mt-0.5">Mainnet preparation · Arc + Base</p>
+            <p className="text-slate-500 text-[11px] mt-0.5">Mainnet · Arc + Base</p>
           </div>
         </a>
         <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-300">
-          Launch pending
+          Feature unavailable
         </span>
       </header>
 
@@ -100,7 +100,7 @@ export default function MainnetPreparationPage({ area }: { area: Area }) {
               disabled
               className="mt-5 w-full rounded-xl bg-slate-700 py-3.5 text-sm font-semibold text-slate-400 cursor-not-allowed"
             >
-              Mainnet launch pending — actions unavailable
+              This feature is unavailable on mainnet
             </button>
             <p className="mt-2 text-center text-[11px] text-slate-500">
               No wallet connection, approval, burn, relay, account-abstraction action, or payout is requested.
@@ -110,7 +110,7 @@ export default function MainnetPreparationPage({ area }: { area: Area }) {
           <section className="rounded-2xl border border-white/[0.06] bg-[#111827]/70 px-5 py-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
               <ShieldCheck className="w-4 h-4 text-[#4F9CF9]" />
-              Launch status
+              Mainnet capability status
             </div>
             <div className="mt-3 space-y-2">
               {features.map(([feature, capability]) => (
@@ -121,7 +121,7 @@ export default function MainnetPreparationPage({ area }: { area: Area }) {
               ))}
             </div>
             <p className="mt-4 border-t border-white/[0.06] pt-3 text-[11px] text-slate-500">
-              No launch, audit, performance, or yield claim is made on this page.
+              Bridge and relay are live. No audit, performance, or yield claim is made on this page.
             </p>
           </section>
         </div>

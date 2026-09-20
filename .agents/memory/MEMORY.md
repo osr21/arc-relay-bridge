@@ -5,7 +5,7 @@
 - [drizzle-kit BigInt default serialization](drizzle-bigint-default.md) — drizzle-kit@0.31.10 crashes with `Cannot serialize BigInt` when schema has `.default(0n)`; fix: use `mode:"number"` + `.default(0)` for counter/progress columns.
 - [Express BigInt JSON serialization](express-bigint-json.md) — drizzle `mode:"bigint"` returns native JS BigInt; Express JSON.stringify can't handle it; fix: `app.set("json replacer", (_k, v) => typeof v === "bigint" ? v.toString() : v)`.
 - [Workspace catalog — no typescript entry](workspace-catalog-typescript.md) — pnpm-workspace.yaml catalog has no `typescript` entry; new lib packages must use explicit version `"~5.9.3"`, not `"catalog:"`.
-- [Arc MetaMask nativeCurrency](arc-nativecurrency-config.md) — USDC/USDC/18 is correct; "must use ETH" was a myth; 10^12 skew = dapp formatting bug, not MetaMask.
+- [Arc native USDC accounting](arc-nativecurrency-config.md) — wallet config is USDC/18; ERC-20 units are 6 decimals; same-account gas debit rounds up across the 10^12 scale.
 - [drpc.org free tier limits for Arc indexer](drpc-arc-limits.md) — three hard limits that must all be respected simultaneously; ignoring any one silently breaks the indexer.
 - [Local EVM test timing](local-evm-test-timing.md) — synchronous mining can expose cached gas estimates; rejection assertions must distinguish broadcast from execution.
 - [CCTP V2 message correlation](cctp-v2-message-correlation.md) — source and Iris messages differ in assigned fields; correlate immutables and replay by attested nonce.
@@ -14,3 +14,5 @@
 - [Arc GitHub contributions](arc-github-contributions.md) — Arc Node requires an approved/assigned issue before any pull request.
 - [Deployer wallet role separation](deployer-wallet-role-separation.md) — the historical deployer is heavily reused; do not treat it as a dedicated owner or provision it to production.
 - [Arc FeeRouter composed-call revert](arc-fee-router-composed-call.md) — mainnet bridge simulation reverts after valid USDC primitives; do not integrate until corrected and retested.
+- [Circle TokenMessenger hook return ABI](circle-tokenmessenger-hook-return.md) — current depositForBurnWithHook returns no data; declaring uint64 makes successful burns revert during decode.
+- [CCTP V2 attested message mutation](cctp-v2-attested-message.md) — Iris fills nonce and executed-finality placeholders; relay Iris bytes, not the source MessageSent bytes.

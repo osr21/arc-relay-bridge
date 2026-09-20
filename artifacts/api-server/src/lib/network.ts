@@ -56,9 +56,16 @@ export function blockedFeatureForPath(path: string): MainnetBlockedFeature | nul
 }
 
 function isExplicitlySafeMainnetRequest(method: string, path: string): boolean {
+  const normalizedPath = normalizePath(path);
+  // Relay is the sole launch-gated capability. Keeping this check here means
+  // the route can never become reachable merely by adding a manifest.
+  if (
+    MAINNET_RELEASE.features.relay.enabled &&
+    ((method === "GET" && normalizedPath === "/relay/fee") ||
+      (method === "POST" && normalizedPath === "/relay"))
+  ) return true;
   if (method !== "GET") return false;
 
-  const normalizedPath = normalizePath(path);
   return (
     normalizedPath === "/healthz" ||
     normalizedPath === "/network-status" ||
@@ -67,6 +74,14 @@ function isExplicitlySafeMainnetRequest(method: string, path: string): boolean {
   );
 }
 
+/** Mainnet exposes only the certified bridge flow once both halves are enabled. */
+function isMainnetBridgeRequest(method: string, path: string): boolean {
+  if (!MAINNET_RELEASE.features.bridge.enabled || !MAINNET_RELEASE.features.relay.enabled) return false;
+  const normalizedPath = normalizePath(path);
+  if (method === "POST" && normalizedPath === "/relay") return true;
+  if (method === "GET" && (normalizedPath === "/attest" || normalizedPath.startsWith("/attest/hash/"))) return true;
+  return false;
+}
 export function mainnetNotReadyBody(feature: MainnetBlockedFeature) {
   const capability =
     feature === "testnet-data"
@@ -94,7 +109,8 @@ export const mainnetSafetyGate: RequestHandler = (req, res, next) => {
     return;
   }
 
-  if (isExplicitlySafeMainnetRequest(req.method, req.path)) {
+  if (isExplicitlySafeMainnetRequest(req.method, req.path) ||
+      isMainnetBridgeRequest(req.method, req.path)) {
     next();
     return;
   }
@@ -113,6 +129,7 @@ export function mainnetChainsForResponse() {
     usdcAddress: chain.usdcAddress,
     tokenMessenger: chain.tokenMessenger,
     messageTransmitter: chain.messageTransmitter,
+    gasRelayer: chain.gasRelayer,
     explorerUrl: chain.explorerUrl,
     rpcUrl: chain.rpcUrl,
     nativeCurrency: chain.nativeCurrency,

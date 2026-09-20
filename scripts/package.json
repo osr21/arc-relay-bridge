@@ -16,6 +16,10 @@
     "fund-paymaster": "tsx ./src/fundPaymaster.ts",
     "lint-contract": "tsx ./src/lint-arc-contract.ts",
     "mainnet-preflight": "tsx ./src/mainnetPreflight.ts",
+    "mainnet-launch": "tsx ./src/mainnetLaunch.ts",
+    "mainnet-relay-repair": "tsx ./src/mainnetRelayRepair.ts",
+    "mainnet-canary": "tsx ./src/mainnetCanary.ts",
+    "mainnet-corrected-canary": "tsx ./src/mainnetCorrectedCanary.ts",
     "test:gas-relayer-v2": "tsx ./src/testGasRelayerV2.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

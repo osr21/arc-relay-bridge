@@ -64,3 +64,16 @@ export const insertCctpMintSchema = createInsertSchema(cctpMintsTable);
 export const selectCctpMintSchema = createSelectSchema(cctpMintsTable);
 export type InsertCctpMint = z.infer<typeof insertCctpMintSchema>;
 export type CctpMint = typeof cctpMintsTable.$inferSelect;
+
+/** Durable idempotency journal for authenticated relays. */
+export const relayJournalTable = pgTable("relay_journal", {
+  messageHash: text("message_hash").primaryKey(),
+  destinationChainId: integer("destination_chain_id").notNull(),
+  txHash: text("tx_hash"),
+  status: text("status").notNull().default("PENDING"),
+  leaseOwner: text("lease_owner"),
+  leaseUntil: timestamp("lease_until", { withTimezone: true }),
+  attempts: integer("attempts").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+});

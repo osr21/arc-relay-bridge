@@ -4,8 +4,12 @@ import {
   MAINNET_CHAINS,
   MAINNET_IRIS_API,
   MAINNET_RELEASE,
+  MAINNET_MANIFEST,
+  validateMainnetManifest,
+  TESTNET_IRIS_API,
   assertMainnetFeatureEnabled,
   isMainnetChainId,
+  parseNetworkEnvironment,
   type MainnetFeature,
 } from "./mainnet";
 
@@ -17,7 +21,7 @@ test("mainnet network profile contains exactly Arc and Base with correct native/
     assert.equal(chain.cctpVersion, 2);
     assert.equal(chain.minFinalityThreshold, 2000);
     assert(!chain.rpcUrl.includes("testnet") && !chain.rpcUrl.includes("sepolia"));
-    assert(!("gasRelayerAddress" in chain));
+   assert(/^0x[0-9a-fA-F]{40}$/.test(chain.gasRelayer));
   }
   assert.equal(MAINNET_CHAINS.ARC_MAINNET.nativeCurrency.symbol, "USDC");
   assert.equal(MAINNET_CHAINS.BASE_MAINNET.nativeCurrency.symbol, "ETH");
@@ -25,23 +29,47 @@ test("mainnet network profile contains exactly Arc and Base with correct native/
   assert.equal(MAINNET_CHAINS.BASE_MAINNET.cctpDomain, 6);
 });
 
-test("only Arc and Base mainnet IDs are accepted", () => {
+test("testnet chain IDs and sandbox endpoints cannot be mistaken for mainnet", () => {
   for (const chainId of [5042002, 84532, 11155111, 43113, NaN]) {
     assert.equal(isMainnetChainId(chainId), false);
   }
   assert.equal(isMainnetChainId(5042), true);
   assert.equal(isMainnetChainId(8453), true);
   assert.equal(MAINNET_IRIS_API, "https://iris-api.circle.com");
-  assert.equal(isMainnetChainId(5042), true);
+  assert.notEqual(MAINNET_IRIS_API, TESTNET_IRIS_API);
 });
 
-test("mainnet release enables only standard bridge", () => {
+test("environment parsing is strict with a mainnet preparation default", () => {
+  for (const value of [undefined, null, "", "mainnet"]) {
+    assert.equal(parseNetworkEnvironment(value), "mainnet");
+  }
+  assert.equal(parseNetworkEnvironment("testnet"), "testnet");
+  for (const value of ["production", "Mainnet", "mainet", false, 5042, {}]) {
+    assert.throws(() => parseNetworkEnvironment(value), /must be mainnet or testnet/);
+  }
+});
+
+test("mainnet release enables only the certified bridge and relay capabilities", () => {
   assert.equal(MAINNET_RELEASE.live, true);
   assert.equal(MAINNET_RELEASE.stage, "live");
-  assert.equal(MAINNET_RELEASE.features.bridge.enabled, true);
-  for (const feature of ["relay", "gasless", "refuel", "yield"] as MainnetFeature[]) {
+  for (const feature of ["bridge", "relay"] as MainnetFeature[]) {
+    assert.equal(MAINNET_RELEASE.features[feature].enabled, true);
+    assert.doesNotThrow(() => assertMainnetFeatureEnabled(feature));
+  }
+  for (const feature of ["gasless", "refuel", "yield"] as MainnetFeature[]) {
     assert.equal(MAINNET_RELEASE.features[feature].enabled, false);
     assert.throws(() => assertMainnetFeatureEnabled(feature));
   }
   assert.match(MAINNET_RELEASE.features.yield.reason, /real yield strategy/);
+});
+
+test("mainnet manifest is certified and contains only mainnet deployment addresses", () => {
+  validateMainnetManifest(MAINNET_MANIFEST);
+  for (const chain of Object.values(MAINNET_MANIFEST.chains)) {
+    assert.match(chain.usdcAddress, /^0x[0-9a-fA-F]{40}$/);
+    assert.match(chain.tokenMessenger, /^0x[0-9a-fA-F]{40}$/);
+    assert.match(chain.messageTransmitter, /^0x[0-9a-fA-F]{40}$/);
+    assert.match(chain.gasRelayer, /^0x[0-9a-fA-F]{40}$/);
+    assert.equal(chain.accountAbstraction, null);
+  }
 });

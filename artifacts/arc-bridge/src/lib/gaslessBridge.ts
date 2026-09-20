@@ -365,7 +365,7 @@ export async function executeBridgeGasless(
   }[];
   const messageBytes = parseMessageSentFromLogs(logs);
 
-  await resumeBridge(fromChain, toChain, burnTxHash, messageBytes, undefined, recipient, amount, undefined, undefined, onStatus);
+  await resumeBridge(fromChain, toChain, burnTxHash, messageBytes, undefined, onStatus);
 }
 
 /**

@@ -8,6 +8,42 @@ deployment or any transaction signing.
 
 ## Source-chain encoding
 
+The source-side instance exposes a guarded convenience wrapper:
+
+```solidity
+function depositForBurnWithHook(
+    uint256 amount, uint32 destinationDomain, bytes32 destinationRelay,
+    address recipient,
+    uint256 maxRelayFee, uint256 maxFee, uint32 minFinalityThreshold
+) external returns (uint64 nonce);
+```
+
+It pulls USDC from the caller, approves only the configured immutable
+`tokenMessenger`, and calls Circle's V2 hook method. The wrapper fixes both
+`mintRecipient` and `destinationCaller` to the supplied non-zero
+`destinationRelay` and creates `hookData` with canonical ABI encoding.
+`destinationRelay` must be the independently verified destination deployment;
+it is not inferred from the source deployment. `maxFee` is Circle's protocol
+fee ceiling; `maxRelayFee` is the application payout ceiling. Callers must
+approve USDC first.
+
+### Arc/Base direction pinning
+
+There is one deployment per direction. The constructor stores (without
+setters) the local domain, remote domain, and counterpart relay. Every source
+burn must match the remote value, while every incoming message header must
+match the local value. For the Arc↔Base pair, use local `26`/remote `6` for
+Arc → Base and local `6`/remote `26` for Base → Arc; verify these against
+Circle's current domain registry before any release. The destination relay's
+message header is required to carry the configured local domain, while its
+`destinationCaller` and `mintRecipient` remain bound to that destination
+deployment. No arbitrary domain or relay can be selected per request.
+
+Only `usdc` is immutable. The TokenMessenger and MessageTransmitter trust
+anchors are constructor-initialized storage (there are no setters), preserving
+the single-immutable init-code requirement of Arc/Base. Their code presence
+is only a sanity check; operators must pin the official contracts.
+
 Call Circle CCTP V2 `TokenMessengerV2.depositForBurnWithHook` with this
 interface and argument order:
 
@@ -65,10 +101,12 @@ Before that external call, the contract only accepts this exact CCTP V2 layout
 | --- | ---: | --- |
 | Message header | `0..147` | 148-byte CCTP V2 header |
 | Header version | `0..3` | `uint32(1)` |
+| Source domain | `4..7` | configured `remoteDomain` |
 | `destinationCaller` | `108..139` | `bytes32(address(relay))` |
 | BurnMessageV2 body | `148..375` | fixed 228-byte body |
 | Burn body version | `148..151` | `uint32(1)` |
 | `mintRecipient` | `184..215` | `bytes32(address(relay))` |
+| Burn message sender | `248..279` | configured `counterpartRelay` |
 | Application hook | `376..439` | `abi.encode(recipient, maxRelayFee)` |
 
 The resulting message must be **exactly 440 bytes**. The receiver also
@@ -80,6 +118,18 @@ and the remainder only to the hook-bound recipient.
 `MessageTransmitter` therefore rejects a direct external
 `receiveMessage` attempt; only the relay contract can make that call. This
 prevents a separately minted balance from becoming stuck in the relay.
+
+### Locked-fund recovery
+
+`receiveMessage` and both payout transfers execute atomically. A failed payout
+therefore reverts the CCTP receive and its replay state; it does not leave a
+partially minted message available for a second path. The contract does not
+permit an immediate owner USDC sweep. If unsolicited USDC leaves a balance
+while no relay is active, governance must pause, queue
+`requestUsdcRecovery(to, amount)`, wait the two-day timelock, and execute
+`executeUsdcRecovery()`. Execution rechecks the balance and cancellation is
+available during the delay. Every recovery requires an off-chain approval
+record.
 
 ## Configuration-verification ABI
 
@@ -98,6 +148,10 @@ function relayFee() external view returns (uint256);
 function feeRecipient() external view returns (address);
 function usdc() external view returns (address);
 function messageTransmitter() external view returns (address);
+function tokenMessenger() external view returns (address);
+function localDomain() external view returns (uint32);
+function remoteDomain() external view returns (uint32);
+function counterpartRelay() external view returns (bytes32);
 ```
 
 The constructor rejects zero addresses, a USDC address without code, a
@@ -105,6 +159,19 @@ MessageTransmitter address without code, and a fee above `MAX_RELAY_FEE`.
 The MessageTransmitter is immutable after deployment. Code existence is only a
 deployment sanity check: operators must independently pin the official Circle
 address and code/configuration for each target chain.
+
+## Remaining approvals and key/economic risks
+
+No deployment, signing, or mainnet address selection is authorized here.
+Before production, governance and security owners must approve the exact
+Circle TokenMessenger and MessageTransmitter addresses, domain mapping,
+finality and CCTP fee policy, relay fee and fee-recipient controls, owner key
+custody, and the recovery approval process. Independent reviewers must verify
+deployed bytecode and run adversarial tests against Circle's current V2
+contracts. A compromised owner can pause service, change fee policy, and
+queue a delayed recovery; owner keys therefore require a multisig/timelock
+and monitoring. Relayers must not substitute legacy attestations or trust
+caller-provided recipient claims: the attested hook is authoritative.
 
 ## Migration
 

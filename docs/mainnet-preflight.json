@@ -1,14 +1,14 @@
 {
-  "snapshotType": "deferred-service-preflight",
-  "supersededForStandardBridge": true,
-  "standardBridge": {
+  "snapshotType": "certified-relay-only-mainnet-profile",
+  "supersededForCertifiedBridge": true,
+  "certifiedBridge": {
     "networks": ["Arc Mainnet", "Base Mainnet"],
     "status": "live",
-    "validationDocument": "docs/mainnet-validation.md"
+    "validationDocument": "docs/mainnet-validation.md",
+    "relayManifest": "docs/mainnet-relay-repair-manifest.json"
   },
   "deferredCapabilitiesReady": false,
   "deferredCapabilities": {
-    "relay": "disabled",
     "gasless": "disabled",
     "refuel": "disabled",
     "yield": "disabled"

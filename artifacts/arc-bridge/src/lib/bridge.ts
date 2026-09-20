@@ -2,11 +2,14 @@ import { ethers } from "ethers";
 import {
   ChainConfig,
   USDC_ABI,
+  TOKEN_MESSENGER_ABI,
   TOKEN_MESSENGER_V2_ABI,
   MESSAGE_TRANSMITTER_ABI,
+  GAS_RELAYER_V2_ABI,
+  ATTESTATION_API,
 } from "./chains";
 import { formatUsdc } from "./config";
-import { assertBackendEnvironment, assertFeatureAvailable } from "./network";
+import { assertBackendEnvironment, assertFeatureAvailable, IS_MAINNET } from "./network";
 import { attachIntent, clearRejectedIntent, createIntent } from "./session";
 
 export type BridgeStep =
@@ -20,18 +23,6 @@ export type BridgeStep =
   | "error";
 
 export type ActiveStep = "approving" | "collecting" | "burning" | "attesting" | "minting";
-export const ARC_MINT_GAS_RESERVE = 20_000_000_000_000_000n;
-export const BASE_MINT_GAS_RESERVE = 100_000_000_000_000n;
-const APPROVE_GAS_LIMIT = 100_000n;
-const CCTP_WRITE_GAS_LIMIT = 600_000n;
-
-export function hasArcMintGasReserve(balance: bigint, reserve = ARC_MINT_GAS_RESERVE): boolean {
-  return balance >= reserve;
-}
-
-export function hasBaseMintGasReserve(balance: bigint, reserve = BASE_MINT_GAS_RESERVE): boolean {
-  return balance >= reserve;
-}
 
 export interface BridgeStatus {
   step: BridgeStep;
@@ -41,11 +32,10 @@ export interface BridgeStatus {
   burnTxHash?: string;
   mintTxHash?: string;
   messageBytes?: string;
-  sourceMessageHash?: string;
   sourceLogIndex?: number;
+  intentId?: string;
   error?: string;
   failedAtStep?: ActiveStep;
-  intentId?: string;
 }
 
 declare global {
@@ -55,6 +45,140 @@ declare global {
       on?: (event: string, handler: (...args: unknown[]) => void) => void;
       removeListener?: (event: string, handler: (...args: unknown[]) => void) => void;
     };
+  }
+}
+
+export const ARC_MINT_GAS_RESERVE = 10_000_000_000_000_000n;
+export const BASE_MINT_GAS_RESERVE = 5_000_000_000_000n;
+
+export function hasArcMintGasReserve(balance: bigint): boolean {
+  return balance >= ARC_MINT_GAS_RESERVE;
+}
+
+export function hasBaseMintGasReserve(balance: bigint): boolean {
+  return balance >= BASE_MINT_GAS_RESERVE;
+}
+
+export interface DecodedCctpMessage {
+  version: number;
+  sourceDomain: number;
+  destinationDomain: number;
+  nonce: string;
+  sender: string;
+  recipient: string;
+  destinationCaller: string;
+  minFinalityThreshold: number;
+  finalityThresholdExecuted: number;
+  messageBodyVersion: number;
+  burnToken: string;
+  mintRecipient: string;
+  amount: bigint;
+  messageSender: string;
+  maxFee: bigint;
+  feeExecuted: bigint;
+  expirationBlock: bigint;
+}
+
+function cctpSlice(message: string, offset: number, length: number): string {
+  return ethers.hexlify(ethers.getBytes(message).slice(offset, offset + length));
+}
+
+function cctpNumber(message: string, offset: number): number {
+  return Number(BigInt(cctpSlice(message, offset, 4)));
+}
+
+export function decodeCctpMessage(message: string): DecodedCctpMessage {
+  if (!ethers.isHexString(message) || ethers.dataLength(message) < 376) {
+    throw new Error("CCTP V2 message must be at least 376 bytes.");
+  }
+  return {
+    version: cctpNumber(message, 0),
+    sourceDomain: cctpNumber(message, 4),
+    destinationDomain: cctpNumber(message, 8),
+    nonce: cctpSlice(message, 12, 32),
+    sender: cctpSlice(message, 44, 32),
+    recipient: cctpSlice(message, 76, 32),
+    destinationCaller: cctpSlice(message, 108, 32),
+    minFinalityThreshold: cctpNumber(message, 140),
+    finalityThresholdExecuted: cctpNumber(message, 144),
+    messageBodyVersion: cctpNumber(message, 148),
+    burnToken: cctpSlice(message, 152, 32),
+    mintRecipient: cctpSlice(message, 184, 32),
+    amount: BigInt(cctpSlice(message, 216, 32)),
+    messageSender: cctpSlice(message, 248, 32),
+    maxFee: BigInt(cctpSlice(message, 280, 32)),
+    feeExecuted: BigInt(cctpSlice(message, 312, 32)),
+    expirationBlock: BigInt(cctpSlice(message, 344, 32)),
+  };
+}
+
+export function isMatchingAttestedMessage(sourceMessage: string, attestedMessage: string): boolean {
+  try {
+    const source = decodeCctpMessage(sourceMessage);
+    const attested = decodeCctpMessage(attestedMessage);
+    if (source.nonce !== ethers.ZeroHash || attested.nonce === ethers.ZeroHash) return false;
+    return (
+      source.version === attested.version &&
+      source.sourceDomain === attested.sourceDomain &&
+      source.destinationDomain === attested.destinationDomain &&
+      source.sender === attested.sender &&
+      source.recipient === attested.recipient &&
+      source.destinationCaller === attested.destinationCaller &&
+      source.minFinalityThreshold === attested.minFinalityThreshold &&
+      source.messageBodyVersion === attested.messageBodyVersion &&
+      source.burnToken === attested.burnToken &&
+      source.mintRecipient === attested.mintRecipient &&
+      source.amount === attested.amount &&
+      source.messageSender === attested.messageSender &&
+      source.maxFee === attested.maxFee
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function selectUniqueAttestedMessage(sourceMessage: string, candidates: string[]): string {
+  const matches = candidates.filter((candidate) => isMatchingAttestedMessage(sourceMessage, candidate));
+  if (matches.length !== 1) {
+    throw new Error(matches.length === 0
+      ? "No matching attested CCTP message was found."
+      : "Circle returned ambiguous matching attested messages.");
+  }
+  return matches[0];
+}
+
+export function resolveNonceResults(results: boolean[]): boolean {
+  if (results.length === 0) throw new Error("No destination nonce checks completed.");
+  if (results.some((result) => result !== results[0])) {
+    throw new Error("Destination RPCs returned disagreeing nonce results.");
+  }
+  return results[0];
+}
+
+export function validateCctpMessage(
+  message: string,
+  fromChain: ChainConfig,
+  toChain: ChainConfig,
+  recipient: string,
+  amount: string,
+): void {
+  if (ethers.dataLength(message) !== 376) throw new Error("CCTP V2 message must be exactly 376 bytes.");
+  const decoded = decodeCctpMessage(message);
+  const wordAddress = (value: string) => ethers.zeroPadValue(value, 32).toLowerCase();
+  if (decoded.sourceDomain !== fromChain.cctpDomain || decoded.destinationDomain !== toChain.cctpDomain) {
+    throw new Error("CCTP source or destination domain does not match the selected route.");
+  }
+  if (decoded.recipient.toLowerCase() !== wordAddress(toChain.tokenMessenger)) {
+    throw new Error("CCTP destination TokenMessenger does not match the selected chain.");
+  }
+  if (decoded.mintRecipient.toLowerCase() !== wordAddress(recipient)) {
+    throw new Error("CCTP mint recipient does not match the requested recipient.");
+  }
+  if (decoded.destinationCaller !== ethers.ZeroHash) {
+    throw new Error("CCTP destination caller is not permissionless.");
+  }
+  if (decoded.amount !== ethers.parseUnits(amount, 6)) {
+    throw new Error("CCTP burn amount does not match the requested amount.");
   }
 }
 
@@ -163,6 +287,14 @@ export function friendlyError(err: unknown): string {
     return "Transaction cancelled — you rejected the request in your wallet.";
   }
 
+  if (
+    msg.includes("RPC endpoint returned HTTP client error") ||
+    msg.includes('"httpStatus": 403') ||
+    msg.includes("could not coalesce error")
+  ) {
+    return "The wallet RPC failed. If you already confirmed a transaction, it may already be submitted; check recovery before retrying.";
+  }
+
   // ERC-4337 Paymaster validation failure — pre-flight or on-chain revert
   if (
     msg.includes("validatePaymasterUserOp") ||
@@ -240,14 +372,6 @@ export function friendlyError(err: unknown): string {
     return "Gas estimation failed — the transaction may be misconfigured or the RPC is unavailable. Try again.";
   }
 
-  if (
-    msg.includes("-32080") ||
-    msg.includes("HTTP client error") ||
-    msg.includes("httpStatus\": 403")
-  ) {
-    return "Your wallet RPC stopped responding. If a transaction hash is shown below, it may already be submitted; resume that transfer instead of starting another one.";
-  }
-
   // Return the first line only (ethers wraps long messages with newlines)
   return msg.split("\n")[0].slice(0, 200);
 }
@@ -310,12 +434,8 @@ async function waitWithRetry(
     return (
       msg.includes("network") ||
       msg.includes("could not detect") ||
-      msg.includes("could not coalesce") ||
       msg.includes("connection") ||
-      msg.includes("timeout") ||
-      msg.includes("-32080") ||
-      msg.includes("http client error") ||
-      msg.includes("httpstatus\": 403")
+      msg.includes("timeout")
     );
   };
 
@@ -416,51 +536,36 @@ function validateAmount(amount: string): bigint {
  *   bytes 44-75: sender            (bytes32)
  *   bytes 76-107: recipient        (bytes32)
  *   bytes 108-139: destinationCaller (bytes32)
- *   bytes 140-143: minFinalityThreshold
- *   bytes 144-147: finalityThresholdExecuted
- *   bytes 148-375: BurnMessageV2 body (no hook)
+ *   bytes 140+:  messageBody
  *
- * The fixed BurnMessageV2 body starts with a 4-byte version, followed by
- * burnToken, mintRecipient, amount, messageSender, maxFee, feeExecuted and
- * expirationBlock.
- * Replay protection uses the attested message nonce as the usedNonces key.
+ * Note: Arc's CCTP V2 implementation encodes nonce as all-zero bytes32.
+ * Replay protection uses keccak256(messageBytes) as the usedNonces key — NOT
+ * keccak256(sourceDomain, nonce) as in CCTP V1.
  */
 
 /**
  * Returns true if the CCTP message has already been received on the destination.
- * Queries usedNonces(attestedMessage.nonce) on MessageTransmitterV2.
+ * Queries usedNonces(keccak256(messageBytes)) on the MessageTransmitter.
  * Safe default is false (don't assume minted if the check itself fails).
  */
-export async function checkNonceUsed(
+async function checkNonceUsed(
   messageBytes: string,
   destChain: ChainConfig,
-  _signer: ethers.Signer,
+  signer: ethers.Signer
 ): Promise<boolean> {
-  const nonce = decodeCctpMessage(messageBytes).nonce;
-  const results: boolean[] = [];
-  for (const url of [destChain.rpcUrl, ...destChain.rpcFallbacks]) {
-    try {
-      const provider = new ethers.JsonRpcProvider(url);
-      const mt = new ethers.Contract(destChain.messageTransmitter, MESSAGE_TRANSMITTER_ABI, provider);
-      results.push((await mt.usedNonces(nonce)) !== 0n);
-    } catch {
-      throw new Error("Unable to verify destination replay state across the configured RPCs; recovery state was retained.");
-    }
-  }
-  const used = resolveNonceResults(results);
-  if (used && results.length < 2) {
-    throw new Error(
-      "Only one destination RPC is configured, so an existing mint cannot be verified independently; recovery state was retained."
+  try {
+    // CCTP V2 replay protection key is the hash of the full message bytes.
+    const messageHash = ethers.keccak256(messageBytes);
+    const mt = new ethers.Contract(
+      destChain.messageTransmitter,
+      MESSAGE_TRANSMITTER_ABI,
+      signer
     );
+    const result: bigint = await mt.usedNonces(messageHash);
+    return result !== 0n;
+  } catch {
+    return false;
   }
-  return used;
-}
-
-export function resolveNonceResults(results: readonly boolean[]): boolean {
-  if (results.length === 0 || results.some((value) => value !== results[0])) {
-    throw new Error("Destination RPCs disagree about whether this transfer was minted; recovery state was retained.");
-  }
-  return results[0];
 }
 
 // ── MessageSent parsing ───────────────────────────────────────────────────────
@@ -472,137 +577,17 @@ const MSG_SENT_IFACE  = new ethers.Interface(["event MessageSent(bytes message)"
 // topic0 = keccak256("MessageSent(bytes)") — matches the event regardless of which contract emits it
 const MSG_SENT_TOPIC  = MSG_SENT_IFACE.getEvent("MessageSent")!.topicHash;
 
-export type DecodedCctpMessage = {
-  version: number; sourceDomain: number; destinationDomain: number;
-  nonce: string; sender: string; recipient: string; destinationCaller: string;
-  minFinality: number; finalityExecuted: number; bodyVersion: number;
-  burnToken: string; mintRecipient: string; amount: bigint; messageSender: string;
-  maxFee: bigint; feeExecuted: bigint; expirationBlock: bigint;
-};
-
-export function decodeCctpMessage(message: string): DecodedCctpMessage {
-  const bytes = ethers.getBytes(message);
-  if (bytes.length !== 376) throw new Error("CCTP V2 message must be exactly 376 bytes.");
-  const hex = (start: number, length: number) => `0x${message.slice(2 + start * 2, 2 + (start + length) * 2)}`;
-  const u32 = (start: number) => Number(ethers.toBigInt(hex(start, 4)));
-  const addr = (start: number) => ethers.getAddress(`0x${hex(start, 32).slice(-40)}`);
-  return {
-    version: u32(0), sourceDomain: u32(4), destinationDomain: u32(8),
-    nonce: hex(12, 32), sender: hex(44, 32), recipient: hex(76, 32),
-    destinationCaller: hex(108, 32), minFinality: u32(140), finalityExecuted: u32(144),
-    bodyVersion: u32(148), burnToken: addr(152), mintRecipient: addr(184),
-    amount: ethers.toBigInt(hex(216, 32)), messageSender: hex(248, 32),
-    maxFee: ethers.toBigInt(hex(280, 32)), feeExecuted: ethers.toBigInt(hex(312, 32)),
-    expirationBlock: ethers.toBigInt(hex(344, 32)),
-  };
-}
-
-function parseMessageSent(receipt: ethers.TransactionReceipt, sourceMessenger: string): Array<{ message: string; logIndex: number }> {
-  const result: Array<{ message: string; logIndex: number }> = [];
-  for (const [logIndex, log] of receipt.logs.entries()) {
+function parseMessageSent(receipt: ethers.TransactionReceipt): string | undefined {
+  for (const log of receipt.logs) {
     if (log.topics[0] !== MSG_SENT_TOPIC) continue;
-    if (log.address.toLowerCase() !== sourceMessenger.toLowerCase()) continue;
     try {
       const parsed = MSG_SENT_IFACE.parseLog(log);
       if (parsed?.name === "MessageSent") {
-        result.push({ message: parsed.args[0] as string, logIndex });
+        return parsed.args[0] as string;
       }
     } catch { /* not this log */ }
   }
-  return result;
-}
-
-export function validateCctpMessage(
-  message: string,
-  source: ChainConfig,
-  destination: ChainConfig,
-  recipient: string,
-  amount?: string,
-): void {
-  const decoded = decodeCctpMessage(message);
-  if (decoded.version !== 1 || decoded.bodyVersion !== 1) throw new Error("Unsupported CCTP V2 message version.");
-  if (decoded.sourceDomain !== source.cctpDomain || decoded.destinationDomain !== destination.cctpDomain) {
-    throw new Error("CCTP message domains do not match the selected Arc/Base chains.");
-  }
-  if (decoded.recipient.toLowerCase() !== ethers.zeroPadValue(destination.tokenMessenger, 32).toLowerCase()) {
-    throw new Error("CCTP message recipient does not match the destination TokenMessenger.");
-  }
-  if (decoded.destinationCaller !== ethers.ZeroHash) throw new Error("CCTP destination caller is not unrestricted.");
-  if (decoded.burnToken.toLowerCase() !== source.usdcAddress.toLowerCase()) throw new Error("CCTP burn token does not match source USDC.");
-  if (decoded.mintRecipient.toLowerCase() !== recipient.toLowerCase()) throw new Error("CCTP mint recipient does not match the saved destination.");
-  if (amount !== undefined && decoded.amount !== ethers.parseUnits(amount, 6)) {
-    throw new Error("CCTP burn amount does not match the saved transfer.");
-  }
-  if (decoded.maxFee !== 0n) {
-    throw new Error("CCTP max fee must be zero for the standard bridge.");
-  }
-}
-
-function selectSourceMessage(
-  receipt: ethers.TransactionReceipt,
-  source: ChainConfig,
-  destination: ChainConfig,
-  recipient: string,
-  amount: string,
-): { message: string; logIndex: number } {
-  const matches = parseMessageSent(receipt, source.messageTransmitter).filter((candidate) => {
-    try { validateCctpMessage(candidate.message, source, destination, recipient, amount); return true; }
-    catch { return false; }
-  });
-  if (matches.length !== 1) throw new Error(`Expected exactly one valid source MessageSent event, found ${matches.length}.`);
-  const candidate = matches[0];
-  if (decodeCctpMessage(candidate.message).nonce !== ethers.ZeroHash) {
-    throw new Error("Source CCTP nonce must be zero before attestation.");
-  }
-  if (decodeCctpMessage(candidate.message).finalityExecuted !== 0) {
-    throw new Error("Source CCTP finalityExecuted must be zero before attestation.");
-  }
-  return candidate;
-}
-
-/**
- * Correlate the source MessageSent payload with Circle's final attested V2
- * message. Circle assigns the nonce and execution fields after the source
- * event, so full-message hashes are intentionally different.
- */
-export function isMatchingAttestedMessage(sourceMessage: string, attestedMessage: string): boolean {
-  try {
-    const source = decodeCctpMessage(sourceMessage);
-    const attested = decodeCctpMessage(attestedMessage);
-    return source.nonce === ethers.ZeroHash &&
-      source.finalityExecuted === 0 &&
-      attested.nonce !== ethers.ZeroHash &&
-      attested.finalityExecuted >= source.minFinality &&
-      attested.version === source.version &&
-      attested.sourceDomain === source.sourceDomain &&
-      attested.destinationDomain === source.destinationDomain &&
-      attested.sender === source.sender &&
-      attested.recipient === source.recipient &&
-      attested.destinationCaller === source.destinationCaller &&
-      attested.minFinality === source.minFinality &&
-      attested.bodyVersion === source.bodyVersion &&
-      attested.burnToken === source.burnToken &&
-      attested.mintRecipient === source.mintRecipient &&
-      attested.amount === source.amount &&
-      attested.messageSender === source.messageSender &&
-      attested.maxFee === source.maxFee &&
-      attested.feeExecuted <= attested.maxFee;
-  } catch {
-    return false;
-  }
-}
-
-export function selectUniqueAttestedMessage(
-  sourceMessage: string,
-  messages: readonly string[],
-): string | undefined {
-  const matches = messages.filter((message) =>
-    isMatchingAttestedMessage(sourceMessage, message),
-  );
-  if (matches.length > 1) {
-    throw new Error("Iris returned multiple ambiguous completed CCTP messages.");
-  }
-  return matches[0];
+  return undefined;
 }
 
 // ── Attestation fetch helpers ─────────────────────────────────────────────────
@@ -618,13 +603,36 @@ type FetchResult =
   | { ok: true;  messages: AttestationMessage[] }
   | { ok: false; diagnostic: string };
 
+type HashResult =
+  | { ok: true;  attestation: string }
+  | { ok: false; status: string; diagnostic: string };
+
+/**
+ * Circle Iris returns the canonical CCTP V2 message, while MessageSent from
+ * some V2 deployments contains zero placeholders for the nonce (bytes 12–43)
+ * and executed-finality (bytes 144–147).  The attested message is the only
+ * value accepted by receiveMessage/relay; never submit the source-event
+ * placeholder message to the backend.
+ */
+export function transformIrisMessage(sourceMessage: string | undefined, irisMessage: string): string {
+  if (!/^0x[0-9a-f]*$/i.test(irisMessage) || irisMessage.length < 2 + 148 * 2) {
+    throw new Error("Circle Iris returned an invalid CCTP V2 message.");
+  }
+  if (sourceMessage && (!/^0x[0-9a-f]*$/i.test(sourceMessage) || sourceMessage.length < 2 + 148 * 2)) {
+    throw new Error("The source CCTP MessageSent event is malformed.");
+  }
+  // Iris' complete payload is authoritative. Keeping this explicit helper
+  // documents the two deployment-specific placeholder ranges and prevents a
+  // future caller from accidentally passing sourceMessage downstream.
+  return irisMessage;
+}
 
 async function fetchAttestation(
   sourceDomain: number,
   burnTxHash: string
 ): Promise<FetchResult> {
   // Use the server-side proxy to avoid CORS restrictions.
-  // Production proxy only; direct and sandbox fallbacks are intentionally forbidden.
+  // Falls back to direct browser calls if the proxy is unreachable.
   const proxyUrl = `/api/attest?domain=${sourceDomain}&txHash=${burnTxHash}`;
 
   try {
@@ -640,7 +648,59 @@ async function fetchAttestation(
     // Proxy unreachable — fall through to direct browser calls
   }
 
-  return { ok: false, diagnostic: "proxy unreachable" };
+  // Direct browser fallback (may hit CORS on some hosts)
+  const endpoints: Array<{ label: string; url: string }> = [
+    { label: "v2", url: `${ATTESTATION_API}/v2/messages/${sourceDomain}?transactionHash=${burnTxHash}` },
+    { label: "v1", url: `${ATTESTATION_API}/v1/messages/${sourceDomain}/${burnTxHash}` },
+  ];
+  const errors: string[] = ["proxy: unreachable"];
+
+  for (const { label, url } of endpoints) {
+    try {
+      const res = await fetch(url);
+      let body = "";
+      try { body = await res.text(); } catch { /* ignore */ }
+
+      if (!res.ok) {
+        let detail = `${res.status}`;
+        try {
+          const parsed = JSON.parse(body);
+          const msg = parsed?.error ?? parsed?.message ?? parsed?.detail;
+          if (msg) detail += ` — ${String(msg).slice(0, 80)}`;
+        } catch { /* body not JSON */ }
+        errors.push(`${label}: ${detail}`);
+        continue;
+      }
+
+      let data: Record<string, unknown> = {};
+      try { data = JSON.parse(body); } catch { errors.push(`${label}: invalid JSON`); continue; }
+
+      const msgs: AttestationMessage[] = (data?.messages as AttestationMessage[]) ?? [];
+      if (msgs.length > 0) return { ok: true, messages: msgs };
+      errors.push(`${label}: 200 (no messages)`);
+    } catch (e) {
+      const detail = e instanceof TypeError ? "network/CORS error" : String(e).slice(0, 60);
+      errors.push(`${label}: ${detail}`);
+    }
+  }
+
+  return { ok: false, diagnostic: errors.join(" | ") };
+}
+
+/** Poll the content-based /v1/attestations/{messageHash} endpoint. */
+async function fetchAttestationByHash(messageHash: string): Promise<HashResult> {
+  try {
+    const res = await fetch(`/api/attest/hash/${messageHash}`);
+    if (!res.ok) return { ok: false, status: "", diagnostic: `proxy: ${res.status}` };
+    const data = await res.json() as { attestation: string | null; status: string | null; diagnostic: string };
+    if (data.diagnostic) return { ok: false, status: data.status ?? "", diagnostic: data.diagnostic };
+    if (data.attestation && data.attestation !== "PENDING") {
+      return { ok: true, attestation: data.attestation };
+    }
+    return { ok: false, status: data.status ?? "PENDING", diagnostic: `hash: ${data.status ?? "pending"}` };
+  } catch (e) {
+    return { ok: false, status: "", diagnostic: `proxy error: ${e instanceof Error ? e.message.slice(0, 60) : "unknown"}` };
+  }
 }
 
 async function pollAttestation(
@@ -649,11 +709,12 @@ async function pollAttestation(
   messageBytes: string | undefined,
   onProgress: (msg: string) => void
 ): Promise<{ message: string; attestation: string }> {
-  if (!messageBytes) throw new Error("Burn receipt did not contain a MessageSent event from the configured MessageTransmitter.");
-  const source = decodeCctpMessage(messageBytes);
+  const messageHash = messageBytes ? ethers.keccak256(messageBytes) : undefined;
 
   onProgress(
-    "Burn confirmed. Waiting for Circle attestation…"
+    messageHash
+      ? "Burn confirmed. Waiting for Circle attestation via message hash…"
+      : "Burn confirmed. Waiting for Circle attestation (this can take a few minutes on testnet)…"
   );
 
   // 600 attempts × 2 s = 20 minutes total. First attempt is immediate.
@@ -666,23 +727,33 @@ async function pollAttestation(
     const elapsedSec = (i + 1) * (POLL_MS / 1000);
     const elapsedStr = elapsedSec >= 60 ? ` · ${Math.floor(elapsedSec / 60)}m` : elapsedSec >= 10 ? ` · ${elapsedSec}s` : "";
 
-    // ── Production V2 tx-hash endpoint; immutable-field correlation ──
-    // The endpoint returns
+    // ── Path 1: message-hash endpoint (/v1/attestations/{hash}) ────────────
+    // Returns a signed attestation once Circle has confirmed the message.
+    // While Circle is still waiting for finality it returns 404 — that is
+    // normal "pending" behaviour, NOT an error.
+    if (messageHash && messageBytes) {
+      const hashResult = await fetchAttestationByHash(messageHash);
+      // Mainnet V2 Iris attestations carry canonical nonce/finality bytes that
+      // are absent from the source event; use the tx response's message there.
+      if (hashResult.ok && !IS_MAINNET) {
+        return { message: messageBytes, attestation: hashResult.attestation };
+      }
+    }
+
+    // ── Path 2: tx-hash endpoint (/v2/messages/{domain}?transactionHash=) ──
+    // Also tried every round.  For Arc Testnet this endpoint works and returns
     // "pending_confirmations" while Circle is waiting for block finality, then
     // "complete" with the message + attestation once ready.
     const txResult = await fetchAttestation(sourceDomain, burnTxHash);
     if (txResult.ok) {
-      const completed = txResult.messages.filter(
-        (message): message is AttestationMessage & { message: string; attestation: string } =>
-          !!message.message && !!message.attestation && message.attestation !== "PENDING",
+      const complete = txResult.messages.find(
+        (m) => m.attestation && m.attestation !== "PENDING" && m.message
       );
-      const selected = selectUniqueAttestedMessage(
-        messageBytes,
-        completed.map((message) => message.message),
-      );
-      if (selected) {
-        const match = completed.find((message) => message.message === selected)!;
-        return { message: match.message, attestation: match.attestation };
+      if (complete?.attestation && complete?.message) {
+        return {
+          message: transformIrisMessage(messageBytes, complete.message),
+          attestation: complete.attestation,
+        };
       }
       // Tx-hash path found the message but not yet attested — show status
       const status = txResult.messages[0]?.status ?? txResult.messages[0]?.attestation ?? "pending_confirmations";
@@ -743,7 +814,7 @@ async function getBumpedGasPrice(signer: ethers.Signer): Promise<bigint | undefi
   }
 }
 
-// ── Burn path: approve → simulate → standard CCTP V2 depositForBurn ────────
+// ── Burn path: approve → simulate → transfer fee → depositForBurn ─────────
 
 async function burnWithManualFee(
   fromChain: ChainConfig,
@@ -752,14 +823,28 @@ async function burnWithManualFee(
   mintRecipient: string,
   signer: ethers.Signer,
   signerAddress: string,
-  onStatusChange: (status: BridgeStatus) => void
-): Promise<{ burnTxHash: string; feeTxHash?: string; messageBytes?: string; sourceLogIndex?: number; intentId: string }> {
+  onStatusChange: (status: BridgeStatus) => void,
+  gasRelay = false,
+  relayRecipient = mintRecipient,
+): Promise<{ burnTxHash: string; feeTxHash?: string; messageBytes?: string; intentId: string }> {
+  const fee = {
+    active: false,
+    bridgeAmount: grossAmountInUnits,
+    feeBps: 0,
+    feeAmount: 0n,
+    feeRecipient: ethers.ZeroAddress,
+  };
   const mintRecipient32 = addressToBytes32(mintRecipient);
   const usdc            = new ethers.Contract(fromChain.usdcAddress, USDC_ABI, signer);
 
   // Set up TokenMessenger early so we can static-call it before the fee transfer.
-  const messengerAbi   = TOKEN_MESSENGER_V2_ABI;
+  const isV2           = fromChain.cctpVersion === 2;
+  const messengerAbi   = isV2 ? TOKEN_MESSENGER_V2_ABI : TOKEN_MESSENGER_ABI;
   const tokenMessenger = new ethers.Contract(fromChain.tokenMessenger, messengerAbi, signer);
+  const useHookRelay = IS_MAINNET && gasRelay && !!fromChain.gasRelayerAddress;
+  const burnContract = useHookRelay
+    ? new ethers.Contract(fromChain.gasRelayerAddress!, GAS_RELAYER_V2_ABI, signer)
+    : tokenMessenger;
   const finalityThreshold = fromChain.minFinalityThreshold ?? 1000;
 
   // ── Step 1: Approve TokenMessenger for bridge amount only ──────────────
@@ -772,29 +857,19 @@ async function burnWithManualFee(
   // and ethers.js uses the default estimation.
   const gasPrice = await getBumpedGasPrice(signer);
 
-  // Always provide conservative gas limits for wallet writes. Some wallet RPCs
-  // reject eth_estimateGas with HTTP 403 even though the transaction is valid.
-  // Unused gas is not charged.
-  const commonWriteOverrides: Record<string, unknown> = {
+  // Build base overrides: explicit gasLimit on chains where eth_estimateGas is unreliable
+  // (e.g. Arc Testnet), plus the bumped gas price on all chains. See arc-node#80.
+  const writeOverrides: Record<string, unknown> = {
+    ...(fromChain.gasLimitOverride && { gasLimit: fromChain.gasLimitOverride }),
     ...(gasPrice !== undefined    && { gasPrice }),
   };
-  const approveOverrides = {
-    ...commonWriteOverrides,
-    gasLimit: APPROVE_GAS_LIMIT,
-  };
-  const burnOverrides = {
-    ...commonWriteOverrides,
-    gasLimit: fromChain.gasLimitOverride ?? CCTP_WRITE_GAS_LIMIT,
-  };
 
-  const allowance: bigint = await usdc.allowance(signerAddress, fromChain.tokenMessenger);
-  if (allowance !== grossAmountInUnits) {
-    if (allowance > 0n) {
-      const revokeTx = await usdc.approve(fromChain.tokenMessenger, 0n, approveOverrides);
-      onStatusChange({ step: "approving", message: "Revoking excess legacy allowance...", txHash: revokeTx.hash });
-      await waitWithRetry(revokeTx, fromChain);
-    }
-    const approveTx = await usdc.approve(fromChain.tokenMessenger, grossAmountInUnits, approveOverrides);
+  const allowanceTarget = useHookRelay
+    ? fromChain.gasRelayerAddress!
+    : fromChain.tokenMessenger;
+  const allowance: bigint = await usdc.allowance(signerAddress, allowanceTarget);
+  if (allowance < fee.bridgeAmount) {
+    const approveTx = await usdc.approve(allowanceTarget, fee.bridgeAmount, writeOverrides);
     onStatusChange({
       step: "approving",
       message: "Approval submitted, waiting for confirmation...",
@@ -818,8 +893,19 @@ async function burnWithManualFee(
   //           (the actual send will fail visibly if there's a real problem).
   onStatusChange({ step: "approving", message: "Simulating cross-chain transfer..." });
 
-  const burnArgs = [grossAmountInUnits, toChain.cctpDomain, mintRecipient32,
+  const burnArgs = isV2
+    ? [fee.bridgeAmount, toChain.cctpDomain, mintRecipient32,
        fromChain.usdcAddress, ethers.ZeroHash, 0n, finalityThreshold]
+    : [fee.bridgeAmount, toChain.cctpDomain, mintRecipient32, fromChain.usdcAddress];
+  const hookBurnArgs = [
+    fee.bridgeAmount,
+    toChain.cctpDomain,
+    addressToBytes32(toChain.gasRelayerAddress!),
+    relayRecipient,
+    GAS_RELAY_FEE_UNITS * 2n,
+    0n,
+    finalityThreshold,
+  ] as const;
 
   let simCallException: { reason?: string; shortMessage?: string } | null = null;
   let simRpcFailed = false;
@@ -827,12 +913,17 @@ async function burnWithManualFee(
   for (const rpcUrl of [fromChain.rpcUrl, ...fromChain.rpcFallbacks]) {
     try {
       const simProvider = new ethers.JsonRpcProvider(rpcUrl);
-      const simContract  = new ethers.Contract(fromChain.tokenMessenger, messengerAbi, simProvider);
-      const simRequest = await simContract.depositForBurn.populateTransaction(...burnArgs);
-      // Use a raw eth_call rather than Contract.staticCall. Arc's live
-      // TokenMessenger succeeds with empty return data even though the published
-      // ABI declares a return value; decoding that empty value produces BAD_DATA.
-      await simProvider.call({ ...simRequest, from: signerAddress });
+      const simContract = useHookRelay
+        ? new ethers.Contract(fromChain.gasRelayerAddress!, GAS_RELAYER_V2_ABI, simProvider)
+        : new ethers.Contract(fromChain.tokenMessenger, messengerAbi, simProvider);
+      if (useHookRelay) {
+        await simContract.depositForBurnWithHook.staticCall(
+          ...hookBurnArgs,
+          { from: signerAddress },
+        );
+      } else {
+        await simContract.depositForBurn.staticCall(...burnArgs, { from: signerAddress });
+      }
       // Simulation passed — break and proceed to fee transfer
       simCallException = null;
       simRpcFailed = false;
@@ -865,17 +956,32 @@ async function burnWithManualFee(
     // (No console.warn in production — RPC unreachability is not actionable by the user)
   }
 
-  // ── Step 2: depositForBurn ─────────────────────────────────────────────
-  onStatusChange({ step: "burning", message: "Initiating cross-chain transfer..." });
+  // ── Step 2: Transfer fee ───────────────────────────────────────────────
+  let feeTxHash: string | undefined;
+  if (fee.active) {
+    onStatusChange({
+      step: "collecting",
+      message: `Collecting protocol fee (${fee.feeBps / 100}%)...`,
+    });
+    const feeTx = await usdc.transfer(fee.feeRecipient, fee.feeAmount, writeOverrides);
+    onStatusChange({
+      step: "collecting",
+      message: `Fee of ${formatUsdc(fee.feeAmount)} USDC submitted...`,
+      feeTxHash: feeTx.hash,
+    });
+    const feeReceipt = await waitWithRetry(feeTx, fromChain);
+    if (!feeReceipt) throw new Error("Fee transaction was not confirmed. Please try again.");
+    feeTxHash = feeReceipt.hash;
+  }
 
-  // This is the last action before eth_sendTransaction. Persisting earlier
-  // would incorrectly classify an approval rejection as an ambiguous burn.
+  // ── Step 3: depositForBurn ─────────────────────────────────────────────
+  onStatusChange({ step: "burning", message: "Initiating cross-chain transfer...", feeTxHash });
   const intent = createIntent({
     fromChainId: fromChain.id,
     toChainId: toChain.id,
     amount: ethers.formatUnits(grossAmountInUnits, 6),
     amountUnits: grossAmountInUnits.toString(),
-    recipient: mintRecipient,
+    recipient: relayRecipient,
   });
 
   // CCTP V2 (Arc Testnet) requires three extra parameters:
@@ -884,16 +990,29 @@ async function burnWithManualFee(
   //   minFinalityThreshold           → per-chain setting
   let burnTx: ethers.TransactionResponse;
   try {
-    burnTx = await tokenMessenger.depositForBurn(
-      grossAmountInUnits,
-      toChain.cctpDomain,
-      mintRecipient32,
-      fromChain.usdcAddress,
-      ethers.ZeroHash,     // destinationCaller = 0 (anyone)
-      0n,                  // maxFee = 0
-      finalityThreshold,
-      burnOverrides
-    );
+    burnTx = useHookRelay
+      ? await burnContract.depositForBurnWithHook(
+        ...hookBurnArgs,
+        writeOverrides,
+        )
+      : isV2
+      ? await tokenMessenger.depositForBurn(
+        fee.bridgeAmount,
+        toChain.cctpDomain,
+        mintRecipient32,
+        fromChain.usdcAddress,
+        ethers.ZeroHash,     // destinationCaller = 0 (anyone)
+        0n,                  // maxFee = 0
+        finalityThreshold,
+        writeOverrides
+        )
+      : await tokenMessenger.depositForBurn(
+        fee.bridgeAmount,
+        toChain.cctpDomain,
+        mintRecipient32,
+        fromChain.usdcAddress,
+        writeOverrides
+        );
   } catch (error) {
     if ((error as { code?: string })?.code === "ACTION_REJECTED") {
       clearRejectedIntent(intent.intentId);
@@ -904,11 +1023,10 @@ async function burnWithManualFee(
   onStatusChange({
     step: "burning",
     message: "Burn transaction submitted, waiting for confirmation...",
+    feeTxHash,
     burnTxHash: burnTx.hash,
     intentId: intent.intentId,
   });
-  // The status callback synchronously persists the hash-keyed session. Only
-  // then remove the ambiguous pre-submission intent.
   attachIntent(intent.intentId, burnTx.hash);
 
   const burnReceipt = await waitWithRetry(burnTx, fromChain);
@@ -916,23 +1034,16 @@ async function burnWithManualFee(
     throw new Error("Burn transaction was not confirmed. Please check the explorer and try again.");
   }
 
-  const sourceCandidate = selectSourceMessage(
-    burnReceipt, fromChain, toChain, mintRecipient, ethers.formatUnits(grossAmountInUnits, 6)
-  );
-  return {
-    burnTxHash: burnReceipt.hash,
-    messageBytes: sourceCandidate.message,
-    sourceLogIndex: sourceCandidate.logIndex,
-    intentId: intent.intentId,
-  };
+  const messageBytes = parseMessageSent(burnReceipt);
+  return { burnTxHash: burnReceipt.hash, feeTxHash, messageBytes, intentId: intent.intentId };
 }
 
 // ── Main entry point ────────────────────────────────────────────────────────
 
 // ── Gas Relay API ─────────────────────────────────────────────────────────────
 
-/** Flat relay fee this UI expects — must match GasRelayer.relayFee() on-chain (1 USDC). */
-export const GAS_RELAY_FEE_UNITS = 1_000_000n;
+/** Flat relay fee this UI expects; must match the active GasRelayer contract. */
+export const GAS_RELAY_FEE_UNITS = IS_MAINNET ? 50_000n : 1_000_000n;
 
 /**
  * Call the /api/relay endpoint to have the server submit GasRelayer.relay() on the
@@ -974,6 +1085,10 @@ export async function executeBridge(
   options?: { useGasRelay?: boolean }
 ): Promise<void> {
   assertFeatureAvailable("bridge");
+  if (options?.useGasRelay) assertFeatureAvailable("relay");
+  if (IS_MAINNET && !options?.useGasRelay) {
+    throw new Error("Mainnet transfers require the certified relay path.");
+  }
   await assertBackendEnvironment();
   if (fromChain.id === toChain.id) {
     throw new Error("Source and destination chains must be different.");
@@ -983,6 +1098,7 @@ export async function executeBridge(
   }
 
   const grossAmountInUnits = validateAmount(amount);
+  const fee = { bridgeAmount: grossAmountInUnits };
 
   const currentChainId = await getWalletChainId();
   if (currentChainId !== fromChain.id) {
@@ -992,21 +1108,6 @@ export async function executeBridge(
   const provider      = await getProvider();
   const signer        = await provider.getSigner();
   const signerAddress = await signer.getAddress();
-  let destinationNativeBalance: bigint;
-  try {
-    destinationNativeBalance = await new ethers.JsonRpcProvider(toChain.rpcUrl).getBalance(signerAddress);
-  } catch {
-    throw new Error(
-      `Unable to verify ${toChain.shortName} destination gas readiness. ` +
-      `Fund the connected wallet on ${toChain.name}, then try again.`,
-    );
-  }
-  if (toChain.isArc && !hasArcMintGasReserve(destinationNativeBalance)) {
-    throw new Error("Destination Arc gas is insufficient: fund the connected wallet with at least 0.02 native USDC (18 decimals) before bridging. The connected signer pays receiveMessage gas.");
-  }
-  if (!toChain.isArc && !hasBaseMintGasReserve(destinationNativeBalance)) {
-    throw new Error("Destination Base gas is insufficient: fund the connected wallet with at least 0.0001 ETH before bridging. The connected signer pays receiveMessage gas.");
-  }
 
   // Pre-flight balance check — fail early with a clear message
   const usdcForCheck = new ethers.Contract(fromChain.usdcAddress, USDC_ABI, signer);
@@ -1018,33 +1119,19 @@ export async function executeBridge(
       `Insufficient USDC balance. You have ${have} USDC but need ${need} USDC.`
     );
   }
-  // Arc's native gas asset is USDC with 18 decimals. Never spend the reserve
-  // needed to submit the burn (or strand a wallet with no gas).
-  if (fromChain.isArc) {
-    const nativeBalance = await provider.getBalance(signerAddress);
-    const reserve = ARC_MINT_GAS_RESERVE;
-    const required = grossAmountInUnits * 1_000_000_000_000n + reserve;
-    if (nativeBalance < required) {
-      throw new Error(
-        `Insufficient Arc USDC gas reserve. Keep at least 0.02 USDC for gas; ` +
-        `your requested transfer would leave less than the safe reserve.`
-      );
-    }
-  }
 
-  const useGasRelay = false;
+  const useGasRelay = !!(options?.useGasRelay && toChain.gasRelayerAddress);
   // When relaying, the CCTP mintRecipient is the GasRelayer contract on the destination chain.
   // The GasRelayer then mints USDC to itself and forwards (amount - relayFee) to the user.
   const mintRecipientForBurn = useGasRelay ? toChain.gasRelayerAddress! : recipientAddress;
 
   const result = await burnWithManualFee(
     fromChain, toChain, grossAmountInUnits, mintRecipientForBurn,
-    signer, signerAddress, onStatusChange,
+    signer, signerAddress, onStatusChange, useGasRelay, recipientAddress
   );
   const burnTxHash   = result.burnTxHash;
   const feeTxHash    = result.feeTxHash;
   const messageBytes = result.messageBytes;
-  const sourceLogIndex = result.sourceLogIndex;
 
   // ── Attest ────────────────────────────────────────────────────────────
   onStatusChange({
@@ -1055,14 +1142,13 @@ export async function executeBridge(
     feeTxHash,
     burnTxHash,
     messageBytes,
-    sourceLogIndex,
   });
 
   const attestationResult = await pollAttestation(
     fromChain.cctpDomain,
     burnTxHash,
     messageBytes,
-    (msg) => onStatusChange({ step: "attesting", message: msg, feeTxHash, burnTxHash, messageBytes, sourceLogIndex })
+    (msg) => onStatusChange({ step: "attesting", message: msg, feeTxHash, burnTxHash, messageBytes })
   );
 
   if (useGasRelay) {
@@ -1079,7 +1165,7 @@ export async function executeBridge(
       attestationResult.message,
       attestationResult.attestation,
       recipientAddress,
-      GAS_RELAY_FEE_UNITS * 2n,   // maxFee = 2× expected, guards against sudden fee bumps
+      GAS_RELAY_FEE_UNITS * 2n,
     );
 
     onStatusChange({
@@ -1114,10 +1200,10 @@ export async function executeBridge(
       );
     }
 
-    const netAmount = formatUsdc(grossAmountInUnits);
+    const netAmount = formatUsdc(fee.bridgeAmount - GAS_RELAY_FEE_UNITS);
     onStatusChange({
       step: "done",
-      message: `Relay complete! ${netAmount} USDC arrived on ${toChain.name} (1 USDC relay fee deducted).`,
+      message: `Relay complete! ${netAmount} USDC arrived on ${toChain.name} (${formatUsdc(GAS_RELAY_FEE_UNITS)} USDC relay fee deducted).`,
       feeTxHash,
       burnTxHash,
       mintTxHash: relayReceipt.hash,
@@ -1142,7 +1228,7 @@ export async function executeBridge(
     // Nonce replay check — message may have been minted in a previous attempt
     const alreadyMinted = await checkNonceUsed(attestationResult.message, toChain, destSigner);
     if (alreadyMinted) {
-      const receivedAmount = formatUsdc(grossAmountInUnits);
+      const receivedAmount = formatUsdc(fee.bridgeAmount);
       onStatusChange({
         step: "done",
         message: `Already bridged! ${receivedAmount} USDC is on ${toChain.name} (message was previously received).`,
@@ -1162,9 +1248,8 @@ export async function executeBridge(
 
     // Arc Testnet as destination requires a bumped gas price — eth_gasPrice on Arc
     // can be stale or elevated, causing "underpriced" failures without the 30% bump.
-    const mintOverrides: Record<string, bigint> = {
-      gasLimit: toChain.gasLimitOverride ?? CCTP_WRITE_GAS_LIMIT,
-    };
+    const mintOverrides: Record<string, bigint> = {};
+    if (toChain.gasLimitOverride) mintOverrides.gasLimit = toChain.gasLimitOverride;
     if (toChain.isArc) {
       const bumpedGasPrice = await getBumpedGasPrice(destSigner);
       if (bumpedGasPrice !== undefined) mintOverrides.gasPrice = bumpedGasPrice;
@@ -1185,7 +1270,7 @@ export async function executeBridge(
 
     const mintReceipt = await waitWithRetry(mintTx, toChain);
 
-    const receivedAmount = formatUsdc(grossAmountInUnits);
+    const receivedAmount = formatUsdc(fee.bridgeAmount);
     onStatusChange({
       step: "done",
       message: `Bridge complete! ${receivedAmount} USDC has arrived on ${toChain.name}.`,
@@ -1209,31 +1294,10 @@ export async function resumeBridge(
   burnTxHash: string,
   messageBytes: string | undefined,
   feeTxHash: string | undefined,
-  recipient: string,
-  amount: string,
-  sourceMessageHash: string | undefined,
-  sourceLogIndex: number | undefined,
   onStatusChange: (status: BridgeStatus) => void
 ): Promise<void> {
   assertFeatureAvailable("bridge");
   await assertBackendEnvironment();
-  if (fromChain.id !== 5042 && fromChain.id !== 8453 || toChain.id !== 5042 && toChain.id !== 8453 ||
-      fromChain.id === toChain.id) throw new Error("Resume is restricted to Arc Mainnet and Base Mainnet.");
-  const receipt = await getReceiptAnyRpc(burnTxHash, fromChain);
-  if (!receipt || receipt.status !== 1) {
-    throw new Error("The source burn receipt is unavailable or failed; no wallet action was requested.");
-  }
-  const sourceCandidate = selectSourceMessage(receipt, fromChain, toChain, recipient, amount);
-  if (sourceMessageHash && ethers.keccak256(sourceCandidate.message) !== sourceMessageHash) {
-    throw new Error("Saved source message hash does not match the authoritative receipt.");
-  }
-  if (sourceLogIndex !== undefined && sourceCandidate.logIndex !== sourceLogIndex) {
-    throw new Error("Saved source MessageSent log index does not match the authoritative receipt.");
-  }
-  if (messageBytes && ethers.keccak256(messageBytes) !== ethers.keccak256(sourceCandidate.message)) {
-    throw new Error("Saved source CCTP message does not match the authoritative receipt.");
-  }
-  messageBytes = sourceCandidate.message;
   onStatusChange({
     step: "attesting",
     message: messageBytes
@@ -1266,7 +1330,7 @@ export async function resumeBridge(
   const destSigner = await getSignerOnChain(toChain.id);
 
   // Nonce replay check — may have already been minted
-   const alreadyMinted = await checkNonceUsed(attestationResult.message, toChain, destSigner);
+  const alreadyMinted = await checkNonceUsed(attestationResult.message, toChain, destSigner);
   if (alreadyMinted) {
     onStatusChange({
       step: "done",
@@ -1287,9 +1351,8 @@ export async function resumeBridge(
 
   // Arc Testnet as destination requires a bumped gas price — eth_gasPrice on Arc
   // can be stale or elevated, causing "underpriced" failures without the 30% bump.
-  const mintOverrides: Record<string, bigint> = {
-    gasLimit: toChain.gasLimitOverride ?? CCTP_WRITE_GAS_LIMIT,
-  };
+  const mintOverrides: Record<string, bigint> = {};
+  if (toChain.gasLimitOverride) mintOverrides.gasLimit = toChain.gasLimitOverride;
   if (toChain.isArc) {
     const bumpedGasPrice = await getBumpedGasPrice(destSigner);
     if (bumpedGasPrice !== undefined) mintOverrides.gasPrice = bumpedGasPrice;
@@ -1318,7 +1381,6 @@ export async function resumeBridge(
     mintTxHash: mintReceipt.hash,
   });
 }
-
 
 // ── Resume — gas relay path ───────────────────────────────────────────────────
 

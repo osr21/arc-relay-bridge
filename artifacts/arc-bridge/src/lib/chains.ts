@@ -38,8 +38,14 @@ export interface ChainConfig {
 }
 
 const MAINNET_CHAIN_CONFIG: Record<string, ChainConfig> = {
-  ARC_MAINNET: { ...MAINNET_CHAINS.ARC_MAINNET },
-  BASE_MAINNET: { ...MAINNET_CHAINS.BASE_MAINNET },
+  ARC_MAINNET: {
+    ...MAINNET_CHAINS.ARC_MAINNET,
+    gasRelayerAddress: MAINNET_CHAINS.ARC_MAINNET.gasRelayer,
+  },
+  BASE_MAINNET: {
+    ...MAINNET_CHAINS.BASE_MAINNET,
+    gasRelayerAddress: MAINNET_CHAINS.BASE_MAINNET.gasRelayer,
+  },
 };
 
 /** Only Arc (5042) and Base (8453) are selectable in the default mainnet-preparing build. */
@@ -103,6 +109,10 @@ export const TOKEN_MESSENGER_V2_ABI = [
   "event MessageSent(bytes message)",
 ];
 
+/** Certified mainnet GasRelayerV2 source-burn entrypoint. */
+export const GAS_RELAYER_V2_ABI = [
+  "function depositForBurnWithHook(uint256,uint32,bytes32,address,uint256,uint256,uint32)",
+];
 export const MESSAGE_TRANSMITTER_ABI = [
   "function receiveMessage(bytes message, bytes attestation) returns (bool success)",
   "function usedNonces(bytes32 sourceAndNonce) view returns (uint256)",

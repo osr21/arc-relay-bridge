@@ -56,6 +56,17 @@ interface IGasRelayer {
         uint256 maxFee
     ) external;
 
+    /// @notice Pull USDC and create a CCTP V2 burn bound to this relay.
+    function depositForBurnWithHook(
+        uint256 amount,
+        uint32 destinationDomain,
+        bytes32 destinationRelay,
+        address recipient,
+        uint256 maxRelayFee,
+        uint256 maxFee,
+        uint32 minFinalityThreshold
+    ) external returns (uint64 nonce);
+
     // ── View ─────────────────────────────────────────────────────────────────
 
     /// @notice Current flat relay fee in USDC units (6 decimals).
@@ -69,6 +80,12 @@ interface IGasRelayer {
 
     /// @notice CCTP MessageTransmitter address on this chain.
     function messageTransmitter() external view returns (address);
+
+    function tokenMessenger() external view returns (address);
+
+    function localDomain() external view returns (uint32);
+
+    function remoteDomain() external view returns (uint32);
 
     /// @notice Whether the contract is paused (relay() will revert).
     function paused() external view returns (bool);

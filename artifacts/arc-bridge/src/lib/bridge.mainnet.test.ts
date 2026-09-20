@@ -5,6 +5,7 @@ import { CHAINS } from "./chains";
 import {
   ARC_MINT_GAS_RESERVE,
   BASE_MINT_GAS_RESERVE,
+  connectWallet,
   decodeCctpMessage,
   friendlyError,
   hasArcMintGasReserve,
@@ -12,6 +13,7 @@ import {
   isMatchingAttestedMessage,
   selectUniqueAttestedMessage,
   resolveNonceResults,
+  switchToChain,
   validateCctpMessage,
 } from "./bridge";
 import {
@@ -175,6 +177,38 @@ test("rejects disagreement in independent destination nonce checks", () => {
   assert.equal(resolveNonceResults([false, false]), false);
   assert.equal(resolveNonceResults([true, true]), true);
   assert.throws(() => resolveNonceResults([false, true]), /disagreeing|disagree/);
+});
+
+test("mainnet wallet connection requests accounts instead of failing closed", async () => {
+  const calls: string[] = [];
+  (globalThis as unknown as { window: Window }).window = {
+    ethereum: {
+      request: async ({ method }: { method: string }) => {
+        calls.push(method);
+        if (method === "eth_requestAccounts") return [recipient];
+        if (method === "eth_chainId") return source.hexId;
+        return null;
+      },
+    },
+  } as Window;
+  assert.equal((await connectWallet()).toLowerCase(), recipient.toLowerCase());
+  assert.equal(calls.includes("eth_requestAccounts"), true);
+});
+
+test("mainnet network switching uses the wallet RPC", async () => {
+  const calls: string[] = [];
+  (globalThis as unknown as { window: Window }).window = {
+    ethereum: {
+      request: async ({ method }: { method: string }) => {
+        calls.push(method);
+        if (method === "eth_chainId") return destination.hexId;
+        return null;
+      },
+    },
+  } as Window;
+  await switchToChain(destination);
+  assert.equal(calls[0], "wallet_switchEthereumChain");
+  assert.equal(calls.includes("eth_chainId"), true);
 });
 
 test("migrates the legacy singleton and keeps unresolved intents append-only", () => {

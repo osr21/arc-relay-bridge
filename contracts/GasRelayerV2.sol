@@ -2,13 +2,29 @@
 pragma solidity ^0.8.20;
 
 interface IERC20V2 {
+    function transferFrom(address from, address to, uint256 amount) external returns (bool);
     function transfer(address to, uint256 amount) external returns (bool);
+    function approve(address spender, uint256 amount) external returns (bool);
     function balanceOf(address account) external view returns (uint256);
 }
 
 interface IMessageTransmitterV2 {
     /// @notice Validates a Circle CCTP V2 attestation and executes the mint.
     function receiveMessage(bytes calldata message, bytes calldata attestation) external returns (bool);
+}
+
+/// @dev Circle CCTP V2 TokenMessenger (the 8-argument hook variant).
+interface ITokenMessengerV2 {
+    function depositForBurnWithHook(
+        uint256 amount,
+        uint32 destinationDomain,
+        bytes32 mintRecipient,
+        address burnToken,
+        bytes32 destinationCaller,
+        uint256 maxFee,
+        uint32 minFinalityThreshold,
+        bytes calldata hookData
+    ) external;
 }
 
 /**
@@ -29,10 +45,15 @@ interface IMessageTransmitterV2 {
  */
 contract GasRelayerV2 {
     address public immutable usdc;
-    // Stored once in the constructor and intentionally has no setter. Keeping
-    // this as ordinary storage leaves the deployment bytecode with one
-    // immutable; Arc rejects the 0x60c0 constructor shape produced by two.
+    // Keep only one immutable. Arc/Base deployments have previously reverted
+    // with the larger init-code shape produced by multiple immutables. These
+    // values remain constructor-only configuration because there are no
+    // setters.
     address public messageTransmitter;
+    address public tokenMessenger;
+    uint32 public localDomain;
+    uint32 public remoteDomain;
+    bytes32 public counterpartRelay;
 
     address public owner;
     address public pendingOwner;
@@ -41,6 +62,10 @@ contract GasRelayerV2 {
     bool public paused;
 
     bool private _locked;
+    uint256 public constant USDC_RECOVERY_DELAY = 2 days;
+    uint256 public recoveryReadyAt;
+    address public recoveryRecipient;
+    uint256 public recoveryAmount;
 
     /// @notice Version marker for deployment/configuration verification.
     string public constant RELAYER_PROTOCOL_VERSION = "gas-relayer-v2/cctp-v2-hook-v1";
@@ -55,8 +80,10 @@ contract GasRelayerV2 {
 
     // Offsets are zero-indexed from the beginning of a CCTP V2 message.
     uint256 private constant _DESTINATION_CALLER_OFFSET = 108;
+    uint256 private constant _SOURCE_DOMAIN_OFFSET = 4;
     uint256 private constant _BURN_BODY_OFFSET = 148;
     uint256 private constant _MINT_RECIPIENT_OFFSET = 184; // 148 + 36
+    uint256 private constant _MESSAGE_SENDER_OFFSET = 248; // 148 + 100
     uint256 private constant _HOOK_RECIPIENT_OFFSET = 376; // 148 + 228
     uint256 private constant _HOOK_MAX_FEE_OFFSET = 408;   // 376 + 32
 
@@ -67,6 +94,9 @@ contract GasRelayerV2 {
     event OwnershipTransferred(address indexed oldOwner, address indexed newOwner);
     event Paused();
     event Unpaused();
+    event UsdcRecoveryRequested(address indexed recipient, uint256 amount, uint256 readyAt);
+    event UsdcRecoveryCancelled();
+    event UsdcRecovered(address indexed recipient, uint256 amount);
 
     modifier nonReentrant() {
         require(!_locked, "GasRelayerV2: reentrant");
@@ -89,20 +119,76 @@ contract GasRelayerV2 {
         address _usdc,
         address _messageTransmitter,
         address _feeRecipient,
-        uint256 _relayFee
+        uint256 _relayFee,
+        address _tokenMessenger,
+        uint32 _localDomain,
+        uint32 _remoteDomain,
+        bytes32 _counterpartRelay
     ) {
         require(_usdc != address(0), "GasRelayerV2: zero usdc");
         require(_messageTransmitter != address(0), "GasRelayerV2: zero transmitter");
         require(_feeRecipient != address(0), "GasRelayerV2: zero fee recipient");
         require(_usdc.code.length != 0, "GasRelayerV2: usdc has no code");
         require(_messageTransmitter.code.length != 0, "GasRelayerV2: transmitter has no code");
+        require(_tokenMessenger != address(0), "GasRelayerV2: zero token messenger");
+        require(_tokenMessenger.code.length != 0, "GasRelayerV2: token messenger has no code");
+        require(
+            (_localDomain == 26 && _remoteDomain == 6) ||
+            (_localDomain == 6 && _remoteDomain == 26),
+            "GasRelayerV2: invalid Arc/Base domains"
+        );
+        require(_counterpartRelay != bytes32(0), "GasRelayerV2: zero counterpart relay");
         require(_relayFee <= MAX_RELAY_FEE, "GasRelayerV2: fee too high");
 
         usdc = _usdc;
         messageTransmitter = _messageTransmitter;
+        tokenMessenger = _tokenMessenger;
+        localDomain = _localDomain;
+        remoteDomain = _remoteDomain;
+        counterpartRelay = _counterpartRelay;
         feeRecipient = _feeRecipient;
         relayFee = _relayFee;
         owner = msg.sender;
+    }
+
+    /**
+     * @notice Pull USDC from the caller and create the authenticated source burn.
+     * @dev The recipient and fee ceiling are encoded in the hook itself. They are
+     *      not caller-supplied destination relay arguments and cannot be changed
+     *      by an API relayer. `maxFee` is Circle's protocol fee, while
+     *      `maxRelayFee` is this application's payout fee ceiling.
+     */
+    function depositForBurnWithHook(
+        uint256 amount,
+        uint32 requestedDestinationDomain,
+        bytes32 destinationRelay,
+        address recipient,
+        uint256 maxRelayFee,
+        uint256 maxFee,
+        uint32 minFinalityThreshold
+    ) external nonReentrant whenNotPaused {
+        require(amount > 0, "GasRelayerV2: zero amount");
+        require(requestedDestinationDomain == remoteDomain, "GasRelayerV2: invalid destination domain");
+        require(destinationRelay == counterpartRelay, "GasRelayerV2: invalid counterpart relay");
+        require(recipient != address(0), "GasRelayerV2: zero recipient");
+        require(maxRelayFee <= MAX_RELAY_FEE, "GasRelayerV2: fee too high");
+        require(
+            IERC20V2(usdc).transferFrom(msg.sender, address(this), amount),
+            "GasRelayerV2: transferFrom failed"
+        );
+        require(IERC20V2(usdc).approve(tokenMessenger, 0), "GasRelayerV2: approve reset failed");
+        require(IERC20V2(usdc).approve(tokenMessenger, amount), "GasRelayerV2: approve failed");
+
+        ITokenMessengerV2(tokenMessenger).depositForBurnWithHook(
+            amount,
+            requestedDestinationDomain,
+            destinationRelay,
+            usdc,
+            destinationRelay,
+            maxFee,
+            minFinalityThreshold,
+            abi.encode(recipient, maxRelayFee)
+        );
     }
 
     /**
@@ -172,8 +258,20 @@ contract GasRelayerV2 {
             "GasRelayerV2: invalid destination caller"
         );
         require(
+            _uint32At(message, _SOURCE_DOMAIN_OFFSET) == remoteDomain,
+            "GasRelayerV2: invalid source domain"
+        );
+        require(
+            _uint32At(message, 8) == localDomain,
+            "GasRelayerV2: invalid destination domain"
+        );
+        require(
             _wordAt(message, _MINT_RECIPIENT_OFFSET) == relayAddress,
             "GasRelayerV2: invalid mint recipient"
+        );
+        require(
+            _wordAt(message, _MESSAGE_SENDER_OFFSET) == counterpartRelay,
+            "GasRelayerV2: invalid message sender"
         );
         require(
             _wordAt(message, _HOOK_RECIPIENT_OFFSET) == bytes32(uint256(uint160(recipient))),
@@ -241,5 +339,47 @@ contract GasRelayerV2 {
         require(to != address(0), "GasRelayerV2: zero address");
         require(token != usdc, "GasRelayerV2: cannot rescue USDC");
         require(IERC20V2(token).transfer(to, amount), "GasRelayerV2: rescue failed");
+    }
+
+    /**
+     * @notice Queue recovery of USDC which is stuck outside an active relay.
+     * @dev CCTP receiveMessage and payout are atomic: a failed payout rolls back
+     *      the mint, so a successful relay can never leave a partial balance.
+     *      This deliberately conservative, paused-only timelock exists only for
+     *      unsolicited transfers or tokens stranded by an upgraded token. It is
+     *      not an instant owner sweep and requires a fresh balance check at
+     *      execution. Governance must approve every recovery off-chain.
+     */
+    function requestUsdcRecovery(address to, uint256 amount) external onlyOwner {
+        require(paused, "GasRelayerV2: pause required");
+        require(to != address(0), "GasRelayerV2: zero address");
+        require(amount > 0, "GasRelayerV2: zero amount");
+        require(recoveryReadyAt == 0, "GasRelayerV2: recovery pending");
+        require(IERC20V2(usdc).balanceOf(address(this)) >= amount, "GasRelayerV2: insufficient balance");
+        recoveryRecipient = to;
+        recoveryAmount = amount;
+        recoveryReadyAt = block.timestamp + USDC_RECOVERY_DELAY;
+        emit UsdcRecoveryRequested(to, amount, recoveryReadyAt);
+    }
+
+    function cancelUsdcRecovery() external onlyOwner {
+        require(recoveryReadyAt != 0, "GasRelayerV2: no recovery pending");
+        delete recoveryReadyAt;
+        delete recoveryRecipient;
+        delete recoveryAmount;
+        emit UsdcRecoveryCancelled();
+    }
+
+    function executeUsdcRecovery() external onlyOwner nonReentrant {
+        require(paused, "GasRelayerV2: pause required");
+        require(recoveryReadyAt != 0 && block.timestamp >= recoveryReadyAt, "GasRelayerV2: recovery not ready");
+        address to = recoveryRecipient;
+        uint256 amount = recoveryAmount;
+        require(IERC20V2(usdc).balanceOf(address(this)) >= amount, "GasRelayerV2: balance changed");
+        delete recoveryReadyAt;
+        delete recoveryRecipient;
+        delete recoveryAmount;
+        require(IERC20V2(usdc).transfer(to, amount), "GasRelayerV2: recovery failed");
+        emit UsdcRecovered(to, amount);
     }
 }
