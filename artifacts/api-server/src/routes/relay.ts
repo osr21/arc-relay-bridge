@@ -406,18 +406,25 @@ router.post("/relay", async (req, res) => {
       return;
     }
     if (journalClaim.kind === "broadcast") {
-      const receipt = await provider.getTransactionReceipt(journalClaim.txHash);
-      if (receipt?.status === 1) {
-        await finishDurableReplay(messageKey, journalClaim.txHash);
-        res.json({ txHash: journalClaim.txHash, relayFee: relayFeeOnChain.toString(), chain: chain.name });
-      } else if (receipt?.status === 0) {
-        // The destination contract reverted, so CCTP was not consumed.
-        // Release only this journal row's prior lease and permit a retry.
-        const released = await dbReleaseBroadcast(messageKey, journalClaim.txHash);
-        if (!released) res.status(409).json({ error: "Relay broadcast is being reconciled by another worker" });
-        else res.status(409).json({ error: "Previous relay transaction reverted; retry the relay" });
-      } else {
-        res.status(202).json({ status: "pending", txHash: journalClaim.txHash, chain: chain.name });
+      try {
+        const receipt = await provider.getTransactionReceipt(journalClaim.txHash);
+        if (receipt?.status === 1) {
+          await finishDurableReplay(messageKey, journalClaim.txHash);
+          res.json({ txHash: journalClaim.txHash, relayFee: relayFeeOnChain.toString(), chain: chain.name });
+        } else if (receipt?.status === 0) {
+          // The destination contract reverted, so CCTP was not consumed.
+          // Release only this journal row's prior lease and permit a retry.
+          const released = await dbReleaseBroadcast(messageKey, journalClaim.txHash);
+          if (!released) res.status(409).json({ error: "Relay broadcast is being reconciled by another worker" });
+          else res.status(409).json({ error: "Previous relay transaction reverted; retry the relay" });
+        } else {
+          res.status(202).json({ status: "pending", txHash: journalClaim.txHash, chain: chain.name });
+        }
+      } finally {
+        // Every exit from this branch — including a reconciliation error — must
+        // release the local in-flight claim, or all future retries for this
+        // message would see a stale 409 even after the transaction confirmed.
+        pendingMessages.delete(messageKey);
       }
       return;
     }

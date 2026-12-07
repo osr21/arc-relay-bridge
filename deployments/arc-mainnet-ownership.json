@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "network": "Arc Mainnet",
+  "chainId": 5042,
+  "intendedOwner": "0xB14436dECe0E552b06ad88dC32e5644eBCbA8F4D",
+  "ownershipHandoffComplete": false,
+  "status": "Two-step transfer in progress: the intended owner is recorded only as pendingOwner and has not called acceptOwnership(). The deployer remains the owner until it does. Acceptance requires the private key of the intended owner, which is not available to the agent.",
+  "howToComplete": [
+    "From the wallet 0xB14436dECe0E552b06ad88dC32e5644eBCbA8F4D, call acceptOwnership() on each contract that still lists it as pendingOwner.",
+    "Re-run scripts/src/recordArcMainnetOwnership.ts to confirm owner == intendedOwner and pendingOwner == null, flipping ownershipHandoffComplete to true."
+  ],
+  "contracts": [
+    {
+      "label": "GasRelayerV2 (simple)",
+      "address": "0x8d4B57eD464df10414Dde3ADC2E403a01ebc50d8",
+      "owner": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+      "pendingOwner": "0xB14436dECe0E552b06ad88dC32e5644eBCbA8F4D",
+      "ownershipHandoffComplete": false
+    },
+    {
+      "label": "FeeRouter (newest)",
+      "address": "0xf7082fB6Bdcfdd412984A047bdd22C8cebeb4090",
+      "owner": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+      "pendingOwner": "0xB14436dECe0E552b06ad88dC32e5644eBCbA8F4D",
+      "ownershipHandoffComplete": false
+    },
+    {
+      "label": "GasRelayerV2 (corrected)",
+      "address": "0x64D160b7E91e78e52dfc0e8829640E32A919164C",
+      "owner": null,
+      "pendingOwner": null,
+      "ownershipHandoffComplete": false
+    },
+    {
+      "label": "GasRelayerV2 (launch)",
+      "address": "0xD52a7dd875821757440501afFC24Cf2623259AD8",
+      "owner": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+      "pendingOwner": "0x0000000000000000000000000000000000000000",
+      "ownershipHandoffComplete": false
+    },
+    {
+      "label": "FeeRouter (launch)",
+      "address": "0xb992434D77F1D7c7d235e1caa04b713A9ADeAAcc",
+      "owner": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+      "pendingOwner": "0x0000000000000000000000000000000000000000",
+      "ownershipHandoffComplete": false
+    },
+    {
+      "label": "Paymaster",
+      "address": "0x6AD3F269d041dE5572771c7050e4F3741d943323",
+      "owner": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+      "pendingOwner": "0x0000000000000000000000000000000000000000",
+      "ownershipHandoffComplete": false
+    }
+  ]
+}

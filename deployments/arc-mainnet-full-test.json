@@ -1,0 +1,172 @@
+{
+  "wallet": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+  "chainId": 5042,
+  "results": [
+    {
+      "contract": "FeeRouter(newest)",
+      "address": "0xf7082fB6Bdcfdd412984A047bdd22C8cebeb4090",
+      "action": "bridge(0.10 USDC, Arc->Base)",
+      "functional": true,
+      "feeBps": "1",
+      "paused": false,
+      "approvalTx": "0x8215bcb34947ba399ceae6fa9bd2b098f26f75709f05e2d6d5af72fa76430ed3",
+      "simulation": "revert",
+      "revertReason": "execution reverted",
+      "verdict": "FAIL (reverted in pre-broadcast simulation; no transaction sent)"
+    },
+    {
+      "contract": "FeeRouter(launch)",
+      "address": "0xb992434D77F1D7c7d235e1caa04b713A9ADeAAcc",
+      "action": "bridge(0.10 USDC, Arc->Base)",
+      "functional": true,
+      "feeBps": "0",
+      "paused": false,
+      "approvalTx": "0xd4407176e2752e3822e8c3b77cbe013f913f754d24ab6367ac8bff750f4aac23",
+      "simulation": "revert",
+      "revertReason": "execution reverted",
+      "verdict": "FAIL (reverted in pre-broadcast simulation; no transaction sent)"
+    },
+    {
+      "contract": "GasRelayerV2(corrected 0x64D160)",
+      "address": "0x64D160b7E91e78e52dFc0e8829640E32A919164C",
+      "action": "depositForBurnWithHook(0.10 USDC, Arc->Base)",
+      "functional": true,
+      "counterpartRelay": "0x000000000000000000000000d9829bcf70b814b8d0e746e383abd5e3b512e620",
+      "paused": false,
+      "approvalTx": "0xaf3728a3485e95e089d7c1ab3e57cd1142fc7ad4663f3576b484faea33732f02",
+      "simulation": "pass",
+      "actionTx": "0xa691fb9dba189d4ea079c730d8b40ccfed5c52e2224026fd5983dbb65da91a61",
+      "block": 35055055,
+      "messageSentEvents": 1,
+      "verdict": "PASS"
+    },
+    {
+      "contract": "GasRelayerV2(launch 0xD52a7d)",
+      "address": "0xD52a7dd875821757440501afFC24Cf2623259AD8",
+      "action": "depositForBurnWithHook (simulation only)",
+      "functional": true,
+      "counterpartRelay": "0x000000000000000000000000357d7b7e64a2c5f9c525a5a2db40a4243c7e89f2",
+      "paused": false,
+      "simulation": "revert",
+      "revertReason": "execution reverted",
+      "verdict": "logic reachable but reverted in simulation; not broadcast"
+    },
+    {
+      "contract": "GasRelayerV2(simple 0x8d4B57)",
+      "address": "0x8d4B57eD464df10414Dde3ADC2E403a01ebc50d8",
+      "action": "pause() then unpause()",
+      "functional": false,
+      "note": "Reversible control-plane test: exercises onlyOwner, state change and events.",
+      "pausedBefore": false,
+      "pausedAfterPause": true,
+      "pausedAfterUnpause": false,
+      "pauseTx": "0x34bd3fa07b00aaabc1b53fed22233a46e8e553d1e1ee07ec1398a2f0a9c53038",
+      "unpauseTx": "0xd5f95583664a2493485354c840ef95f7d4fc2347bab542461386cce251153c83",
+      "block": 35055065,
+      "verdict": "PASS"
+    },
+    {
+      "contract": "GasRelayerV2(launch 0xD52a7d)",
+      "address": "0xD52a7dd875821757440501afFC24Cf2623259AD8",
+      "action": "pause() then unpause()",
+      "functional": false,
+      "note": "Reversible control-plane test: exercises onlyOwner, state change and events.",
+      "verdict": "ERROR",
+      "error": "nonce has already been used (transaction=\"0x02f8728213b22485012a05f200850a7a35820082b67894d52a7dd875821757440501affc24cf2623259ad880848456cb59c080a0b21160236bfc4a6849a12555692e572df014ccde1e7967617ad0bb9636c91471a00e347130d6edc3efa6cee45db75cdc17833395cca854dcf334fe0fb6e7ee09ee\", info={ \"error\": { \""
+    },
+    {
+      "contract": "Paymaster(0x6AD3F2)",
+      "address": "0x6AD3F269d041dE5572771c7050e4F3741d943323",
+      "action": "pause() then unpause()",
+      "functional": false,
+      "note": "Reversible control-plane test: exercises onlyOwner, state change and events.",
+      "verdict": "ERROR",
+      "error": "nonce has already been used (transaction=\"0x02f8728213b22485012a05f200850a7a35820082b678946ad3f269d041de5572771c7050e4f3741d94332380848456cb59c001a0ac2d09c1a07990b216c4f970f7d51f2d3315cb3580c5e4af17b9c699ce0f2381a07609bd8f31423ff12ee984d894b3e2c5b2be4231eb8bd434faf2cd29e6dd17f7\", info={ \"error\": { \""
+    }
+  ],
+  "transactions": [],
+  "followUpResults": [
+    {
+      "contract": "GasRelayerV2(launch 0xD52a7d)",
+      "address": "0xD52a7dd875821757440501afFC24Cf2623259AD8",
+      "action": "pause() then unpause()",
+      "functional": false,
+      "pauseTx": "0x9afdc32bdc13aaf255bbae36dff63e89c0ab99e273d2284488868a8aecfe80de",
+      "unpauseTx": "0x4e112a33f6f51301d72039ba4f82df100098df1ba14600f54ce4eac0683b901b",
+      "pausedBefore": false,
+      "pausedAfterPause": true,
+      "pausedAfterUnpause": false,
+      "verdict": "PASS"
+    },
+    {
+      "contract": "Paymaster(0x6AD3F2)",
+      "address": "0x6AD3F269d041dE5572771c7050e4F3741d943323",
+      "action": "pause() then unpause()",
+      "functional": false,
+      "pauseTx": "0x1de4fe8a69c65ad39d14b7d56728d286d1cdb737c35f5cf4b6795babd52fd001",
+      "unpauseTx": "0xa96e0c69a7f3b31828a4fcadf15c430b67fa42c3b471cf4b53e8c81071ce790a",
+      "pausedBefore": false,
+      "pausedAfterPause": true,
+      "pausedAfterUnpause": false,
+      "verdict": "PASS"
+    }
+  ],
+  "revokedAllowances": {
+    "FeeRouter(newest)": "0xb46c0424d6732d77d9be1c2ae2e38600d386787264e568f173b7892dc74c5e36",
+    "FeeRouter(launch)": "0xd21042c33c95bef2f062d6c94a1bfc83cbedc10aa90dec48c01a2c3a452d80e7"
+  },
+  "baseSettlement": {
+    "chain": "Base Mainnet",
+    "arcBurnTx": "0xa691fb9dba189d4ea079c730d8b40ccfed5c52e2224026fd5983dbb65da91a61",
+    "baseRelayTx": "0xb2953f353884b278a0a2f32c7257af56e4cf16121e50c2960bd6818136368d8c",
+    "baseBlock": 67124414,
+    "grossUnits": "100000",
+    "feeUnits": "50000",
+    "walletBaseUsdcAfter": "100000",
+    "note": "Round trip completed: 0.10 USDC burned on Arc, minted on Base and paid to the same wallet (net plus fee, since it is also fee recipient). No funds left in flight."
+  },
+  "summary": [
+    {
+      "contract": "FeeRouter(newest)",
+      "address": "0xf7082fB6Bdcfdd412984A047bdd22C8cebeb4090",
+      "functional": true,
+      "verdict": "FAIL (reverted in pre-broadcast simulation; no transaction sent)"
+    },
+    {
+      "contract": "FeeRouter(launch)",
+      "address": "0xb992434D77F1D7c7d235e1caa04b713A9ADeAAcc",
+      "functional": true,
+      "verdict": "FAIL (reverted in pre-broadcast simulation; no transaction sent)"
+    },
+    {
+      "contract": "GasRelayerV2(corrected 0x64D160)",
+      "address": "0x64D160b7E91e78e52dFc0e8829640E32A919164C",
+      "functional": true,
+      "verdict": "PASS"
+    },
+    {
+      "contract": "GasRelayerV2(launch 0xD52a7d)",
+      "address": "0xD52a7dd875821757440501afFC24Cf2623259AD8",
+      "functional": true,
+      "verdict": "logic reachable but reverted in simulation; not broadcast"
+    },
+    {
+      "contract": "GasRelayerV2(simple 0x8d4B57)",
+      "address": "0x8d4B57eD464df10414Dde3ADC2E403a01ebc50d8",
+      "functional": false,
+      "verdict": "PASS"
+    },
+    {
+      "contract": "GasRelayerV2(launch 0xD52a7d)",
+      "address": "0xD52a7dd875821757440501afFC24Cf2623259AD8",
+      "functional": false,
+      "verdict": "ERROR"
+    },
+    {
+      "contract": "Paymaster(0x6AD3F2)",
+      "address": "0x6AD3F269d041dE5572771c7050e4F3741d943323",
+      "functional": false,
+      "verdict": "ERROR"
+    }
+  ]
+}

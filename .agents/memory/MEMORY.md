@@ -13,6 +13,5 @@
 - [Wallet RPC post-broadcast errors](wallet-rpc-post-broadcast-errors.md) — a 403 after returning a tx hash may mean receipt polling failed; recover by hash and never invite a duplicate burn.
 - [Arc GitHub contributions](arc-github-contributions.md) — Arc Node requires an approved/assigned issue before any pull request.
 - [Deployer wallet role separation](deployer-wallet-role-separation.md) — the historical deployer is heavily reused; do not treat it as a dedicated owner or provision it to production.
-- [Arc FeeRouter composed-call revert](arc-fee-router-composed-call.md) — mainnet bridge simulation reverts after valid USDC primitives; do not integrate until corrected and retested.
-- [Circle TokenMessenger hook return ABI](circle-tokenmessenger-hook-return.md) — current depositForBurnWithHook returns no data; declaring uint64 makes successful burns revert during decode.
+- [Arc TokenMessenger returns no data](circle-tokenmessenger-hook-return.md) — declaring a return for Circle depositForBurn* reverts on Arc; call it with no return value.
 - [CCTP V2 attested message mutation](cctp-v2-attested-message.md) — Iris fills nonce and executed-finality placeholders; relay Iris bytes, not the source MessageSent bytes.
