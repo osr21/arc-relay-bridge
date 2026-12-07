@@ -21,6 +21,7 @@
     "mainnet-canary": "tsx ./src/mainnetCanary.ts",
     "mainnet-corrected-canary": "tsx ./src/mainnetCorrectedCanary.ts",
     "test:gas-relayer-v2": "tsx ./src/testGasRelayerV2.ts",
+    "prove-gasless-mainnet": "tsx ./src/proveGaslessMainnet.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

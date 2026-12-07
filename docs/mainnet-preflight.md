@@ -153,3 +153,19 @@ Paymaster, refuels, enables capabilities, publishes, or touches a testnet
 manifest. A live canary requires the same acknowledgements and resumes from
 the atomic `docs/mainnet-canary-state.json` state file; an existing burn
 receipt is never reburned.
+
+
+## 2026-12-07 gasless sponsorship proof (informational)
+
+One real ERC-4337 v0.7 UserOperation was submitted through the deployed Arc
+Mainnet USDC Paymaster via Pimlico and confirmed on chain: the UserOp was mined
+(`0x44056d5c9a9dccb24d661981348255dd3b3fee4d9a5f51a422f378480891c212`), the
+paymaster was charged 0.150145 USDC, and the sender paid zero gas. Gasless
+remains disabled: the paymaster `gasRate` was returned to `0` after the run and
+the release flag was not changed.
+
+Full evidence is in [gasless-mainnet-proof.md](gasless-mainnet-proof.md). It is
+recorded so the gasless feature can be enabled with evidence rather than
+assumption, but it is not itself an approval to enable it: sponsorship funding,
+the per-UserOp deposit the paymaster requires, and independent review still
+need to be agreed.

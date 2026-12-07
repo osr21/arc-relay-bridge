@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "chainId": 5042,
+  "owner": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+  "transactions": {
+    "ep-deposit": "0x8beb3bd929894ee4a09efe36419548210158ade239262a8db9d2127a23cd83bd",
+    "set-gas-rate": "0xe49709156cb306952a467b43dcec8d850211f369c88eb09517727eb7ad138d62",
+    "deploy-account": "0x33b53aa962c8cdb58e4cae3d9f87ac572586eb1b28d70872bd8799d4131fba72",
+    "fund-account": "0x48e3b8b18fdef6c6e4c8645da8d0c5b01334a1dc0c8a77128a5c9dd1952e890b",
+    "account-approve": "0x524f26e2cbaf67a1826dc2e5029a311caefec9b2e938de6cd76f948b55d8dcb9",
+    "account-deposit": "0x62b40b6da3f46a57432c42589e163f599b69cb6d94348d58c60f676ffd796574",
+    "set-gas-rate-1": "0x94c574646e36d031b884a46dbf6fa833684b02b5402accd840c8cbd900fd8f2d",
+    "userop": "0x44056d5c9a9dccb24d661981348255dd3b3fee4d9a5f51a422f378480891c212",
+    "restore-gas-rate-0": "0x39763d73ba5a6bb79cbce24df3a1730d89f7b4351ddcb48b96554eb6347554f0"
+  },
+  "previousGasRate": "0",
+  "account": "0xc60E7e86664De50E96AA5D93294aAA3714f7F180",
+  "userOp": {
+    "userOpHash": "0xf5a34b8c2eb7f9cbc6bfbe9e5fb613ae0742e6ee5d986b97e9c0d111f38a6838",
+    "estimated": {
+      "verificationGasLimit": "0x249f0",
+      "callGasLimit": "0x186a0",
+      "preVerificationGas": "0xea60"
+    }
+  },
+  "evidence": {
+    "chainId": 5042,
+    "paymaster": "0x6AD3F269d041dE5572771c7050e4F3741d943323",
+    "account": "0xc60E7e86664De50E96AA5D93294aAA3714f7F180",
+    "userOpHash": "0xf5a34b8c2eb7f9cbc6bfbe9e5fb613ae0742e6ee5d986b97e9c0d111f38a6838",
+    "userOpTxHash": "0x44056d5c9a9dccb24d661981348255dd3b3fee4d9a5f51a422f378480891c212",
+    "block": 35071602,
+    "success": true,
+    "actualGasCostWei": "5755021331250000",
+    "actualGasUsed": "203223",
+    "gasSponsoredEvent": {
+      "user": "0xc60E7e86664De50E96AA5D93294aAA3714f7F180",
+      "usdcDeducted": "150145",
+      "remainingBalance": "2849855"
+    },
+    "paymasterChargedUsdc": "150145",
+    "paymasterBalanceBeforeUsdc": "3000000",
+    "paymasterBalanceAfterUsdc": "2849855",
+    "accountBalanceBeforeWei": "50000000000000000",
+    "accountBalanceAfterWei": "49999000000000000",
+    "accountDeltaWei": "1000000000000",
+    "expectedTransferWei": "1000000000000",
+    "entryPointDepositBeforeWei": "30000000000000000",
+    "entryPointDepositAfterWei": "24244978668750000",
+    "feeRecipient": "0xdb5019b8DfbccEF8906C39B16a4870082eAbBc4C",
+    "feeRecipientUsdcAfter": "2068271",
+    "gasRateAtProof": "1"
+  },
+  "verdict": "PASS"
+}
